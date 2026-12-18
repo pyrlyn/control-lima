@@ -266,6 +266,19 @@ class ApiTest {
     }
 
     @Test
+    fun `restore refuses a new vm name that is not a lima name`() {
+        val path = "lima/tc-dev-1/lima.yaml"
+        val manifest = """{"id":"x","createdMillis":1,"scheduled":false,"sizeBytes":0,"items":[{"target":"vm:lima/tc-dev-1","path":"$path","sha256":"","sizeBytes":8}]}"""
+        val archive = controllima.server.backup.Tar.gzip(listOf("manifest.json" to manifest.encodeToByteArray(), path to "cpus: 2\n".encodeToByteArray()), 1)
+        val id = server.services.backups.import(archive).id
+        // From the tmp directory this name leads to <test dir>/escaped/vm-<time>.yaml.
+        val name = "x/../../../escaped/vm"
+        val r = call("POST", "${ApiRoutes.BACKUPS}/$id/restore", """{"targets":["vm:lima/tc-dev-1"],"confirmName":"$name","newName":"$name"}""")
+        assertEquals(400, r.status, r.body)
+        assertTrue(!dir.resolve("escaped").exists(), "nothing is written outside the tmp directory")
+    }
+
+    @Test
     fun `unknown api path is 404 and wrong method is 405`() {
         assertEquals(404, call("GET", "/api/nope").status)
         assertEquals(405, call("PUT", ApiRoutes.VMS, "{}").status)
