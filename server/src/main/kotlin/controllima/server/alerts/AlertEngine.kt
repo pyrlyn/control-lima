@@ -2,6 +2,7 @@ package controllima.server.alerts
 
 import controllima.server.ActionManager
 import controllima.server.EventBus
+import controllima.server.http.notFound
 import controllima.server.writePrivate
 import controllima.shared.AlertEvent
 import controllima.shared.AlertKind
@@ -101,7 +102,7 @@ class AlertEngine(
             isNew -> rule.copy(id = "rule-" + java.util.UUID.randomUUID().toString().take(8), builtIn = false)
             builtIn -> rule.copy(builtIn = true)
             custom.any { it.id == rule.id } -> rule.copy(builtIn = false)
-            else -> throw NoSuchElementException("No rule ${rule.id}")
+            else -> notFound("No rule ${rule.id}")
         }
         custom = custom.filterNot { it.id == saved.id } + saved
         writePrivate(rulesFile, ApiJson.encodeToString(ruleSerializer, custom))
@@ -121,7 +122,7 @@ class AlertEngine(
 
     /** Silences a rule (target == null) or one target of it; minutes null = until resumed, 0 = resume. */
     fun silence(ruleId: String, minutes: Long?, target: String?) {
-        val rule = rules().firstOrNull { it.id == ruleId } ?: throw NoSuchElementException("No rule $ruleId")
+        val rule = rules().firstOrNull { it.id == ruleId } ?: notFound("No rule $ruleId")
         require(minutes == null || minutes in 0..525_600) { "minutes must be 0..525600" }
         val until = when (minutes) { null -> Long.MAX_VALUE; 0L -> null; else -> clock() + minutes * 60_000 }
         if (target != null) {
@@ -155,7 +156,7 @@ class AlertEngine(
     fun firing(): List<AlertEvent> = active.values.filter { it.state == AlertState.FIRING || it.state == AlertState.ACKNOWLEDGED }
 
     fun acknowledge(eventId: String, actor: String): AlertEvent {
-        val (k, event) = active.entries.firstOrNull { it.value.id == eventId }?.toPair() ?: throw NoSuchElementException("No active alert $eventId")
+        val (k, event) = active.entries.firstOrNull { it.value.id == eventId }?.toPair() ?: notFound("No active alert $eventId")
         require(event.state == AlertState.FIRING) { "Only firing alerts can be acknowledged" }
         val acked = event.copy(state = AlertState.ACKNOWLEDGED, acknowledgedBy = actor)
         active[k] = acked

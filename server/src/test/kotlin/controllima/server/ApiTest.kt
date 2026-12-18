@@ -290,6 +290,13 @@ class ApiTest {
     }
 
     @Test
+    fun `unknown alert rules and alerts answer 404`() {
+        assertEquals(404, call("PUT", "${ApiRoutes.ALERT_RULES}/nope", """{"id":"nope","name":"n","metric":"cpu","threshold":1.0}""").status)
+        assertEquals(404, call("POST", "${ApiRoutes.ALERT_RULES}/nope/silence", """{"minutes":5}""").status)
+        assertEquals(404, call("POST", "${ApiRoutes.ALERTS}/nope/ack", "{}").status)
+    }
+
+    @Test
     fun `unknown api path is 404 and wrong method is 405`() {
         assertEquals(404, call("GET", "/api/nope").status)
         assertEquals(405, call("PUT", ApiRoutes.VMS, "{}").status)
