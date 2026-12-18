@@ -1,3 +1,10 @@
+---
+title: "Testing"
+tags:
+  - control-lima
+  - spec
+---
+
 # Testing
 
 - Unit tests per module test only that module; other modules are faked through their interfaces.

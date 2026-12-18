@@ -1,3 +1,10 @@
+---
+title: "Images page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Images
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-921 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-2952 (light)

@@ -1,3 +1,10 @@
+---
+title: "Logs page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Logs
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-1931 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-3962 (light)

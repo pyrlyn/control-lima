@@ -1,3 +1,10 @@
+---
+title: "API"
+tags:
+  - control-lima
+  - spec
+---
+
 # API
 
 All endpoints are on `127.0.0.1:<port>`. JSON bodies use the models in `shared`. Errors are
@@ -9,7 +16,7 @@ All endpoints are on `127.0.0.1:<port>`. JSON bodies use the models in `shared`.
   page load (the web app then keeps it in memory and strips it from the URL).
 - `Origin`, when present, must be `http://127.0.0.1:<port>` or `http://localhost:<port>`.
 - Writes (`POST`, `PUT`, `PATCH`, `DELETE`) also need `X-CSRF-Token` from `GET /api/session`.
-- Role per endpoint: **V** viewer, **O** operator, **A** admin (see [auth.md](auth.md)).
+- Role per endpoint: **V** viewer, **O** operator, **A** admin (see [[auth|auth.md]]).
 
 ## Endpoints
 

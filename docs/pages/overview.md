@@ -1,3 +1,10 @@
+---
+title: "Overview page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Overview
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-389 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-2420 (light)

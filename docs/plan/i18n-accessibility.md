@@ -1,3 +1,10 @@
+---
+title: "Language and accessibility"
+tags:
+  - control-lima
+  - spec
+---
+
 # Language and accessibility
 
 ## Language

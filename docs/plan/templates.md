@@ -1,3 +1,10 @@
+---
+title: "Templates"
+tags:
+  - control-lima
+  - spec
+---
+
 # Templates
 
 ## Built-in

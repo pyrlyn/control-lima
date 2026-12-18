@@ -1,3 +1,10 @@
+---
+title: "VMs page"
+tags:
+  - control-lima
+  - reference
+---
+
 # VMs
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-447 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-2478 (light)
@@ -15,7 +22,7 @@ IPs). Hidden when no remote hosts are configured. Refreshed every 30 s.
 
 ## Actions
 - Start, stop (operator), force stop (admin).
-- Delete (admin) → [confirm dialog](confirm-dialog.md); disabled with tooltip for protected names.
+- Delete (admin) → [[confirm-dialog|confirm dialog]]; disabled with tooltip for protected names.
 - Rename (admin, v1, stopped VMs only), clone (v1), back up (operator, v1), new VM from template (v1).
 - Open VM detail.
 

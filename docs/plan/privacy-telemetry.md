@@ -1,3 +1,10 @@
+---
+title: "Privacy and telemetry"
+tags:
+  - control-lima
+  - spec
+---
+
 # Privacy and telemetry
 
 - No telemetry, no analytics, no crash reporting to third parties. Not even opt-in in v1.
