@@ -56,7 +56,9 @@ class TemplateService(
 
     private fun custom(): List<VmTemplate> =
         paths.templates.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }.mapNotNull { f ->
-            runCatching { ApiJson.decodeFromString(VmTemplate.serializer(), f.readText()) }.getOrNull()?.copy(builtIn = false)
+            // The id is the file name: delete() builds a path from it, so it never comes from the file's content.
+            runCatching { ApiJson.decodeFromString(VmTemplate.serializer(), f.readText()) }.getOrNull()
+                ?.copy(id = f.name.removeSuffix(".json"), builtIn = false)
         }
 
     fun get(id: String): VmTemplate = list().firstOrNull { it.id == id } ?: notFound("No template $id")
