@@ -43,6 +43,18 @@ class TerminalScreenTest {
     }
 
     @Test
+    fun sequencesWithIntermediateBytesAndDeviceStringsNeverPrint() {
+        val t = TerminalScreen(2, 20)
+        // What Vim and Neovim send at startup: DECRQM, DECSTR, DECSCUSR, DECRQSS and XTGETTCAP.
+        t.feed("a\u001b[?2026\$p\u001b[!p\u001b[2 q\u001bP\$q q\u001b\\\u001bP+q436f\u001b\\b")
+        assertEquals("ab", t.text())
+        // Two-byte escapes with an intermediate: DECALN and "select UTF-8".
+        t.feed("\u001b#8\u001b%Gc")
+        assertEquals("abc", t.text())
+        assertEquals(0 to 3, t.cursorRow to t.cursorCol)
+    }
+
+    @Test
     fun alternateScreenRestoresTheShell() {
         val t = TerminalScreen(3, 10)
         t.feed("$ vi\r\n")

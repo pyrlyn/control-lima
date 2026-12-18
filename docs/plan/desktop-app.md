@@ -1,3 +1,10 @@
+---
+title: "Desktop app (v2)"
+tags:
+  - control-lima
+  - spec
+---
+
 # Desktop app (v2)
 
 - Compose Multiplatform desktop (`jvm` target of `web`'s UI code moved to `commonMain`), wrapping the

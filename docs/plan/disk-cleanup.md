@@ -1,3 +1,10 @@
+---
+title: "Disk usage and cleanup"
+tags:
+  - control-lima
+  - spec
+---
+
 # Disk usage and cleanup
 
 ## DL-01 — Inventory (P0)

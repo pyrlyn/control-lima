@@ -1,3 +1,10 @@
+---
+title: "Images"
+tags:
+  - control-lima
+  - spec
+---
+
 # Images
 
 - List per Colima profile (Docker API `/images/json`), later per Lima VM with nerdctl.

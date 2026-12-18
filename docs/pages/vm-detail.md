@@ -1,3 +1,10 @@
+---
+title: "VM detail page"
+tags:
+  - control-lima
+  - reference
+---
+
 # VM detail
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-526 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-2557 (light)

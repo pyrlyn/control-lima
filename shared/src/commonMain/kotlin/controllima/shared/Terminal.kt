@@ -30,6 +30,8 @@ class TerminalScreen(val rows: Int, val cols: Int) {
     private enum class State { TEXT, ESC, CSI, OSC, CHARSET }
     private var state = State.TEXT
     private val params = StringBuilder()
+    /** A CSI sequence with an intermediate byte (`!`, `$`, `"`, space…) is one this screen does not implement. */
+    private var intermediate = false
 
     fun row(index: Int): List<TermCell> = grid[index].toList()
 
@@ -74,9 +76,10 @@ class TerminalScreen(val rows: Int, val cols: Int) {
     private fun escape(c: Char) {
         state = State.TEXT
         when (c) {
-            '[' -> { params.clear(); state = State.CSI }
-            ']' -> state = State.OSC
-            '(', ')', '*', '+' -> state = State.CHARSET
+            '[' -> { params.clear(); intermediate = false; state = State.CSI }
+            // DCS, SOS, PM and APC carry a string up to ST, like OSC.
+            ']', 'P', 'X', '^', '_' -> state = State.OSC
+            '(', ')', '*', '+', '#', '%', ' ' -> state = State.CHARSET
             '7' -> saved = cursorRow to cursorCol
             '8' -> { cursorRow = saved.first; cursorCol = saved.second; wrapPending = false }
             'D' -> lineFeed()
@@ -87,11 +90,16 @@ class TerminalScreen(val rows: Int, val cols: Int) {
     }
 
     private fun csi(c: Char) {
-        if (c in '0'..'9' || c == ';' || c == '?' || c == '>' || c == '=' || c == ' ') {
+        if (c in '0'..'9' || c == ';' || c == '?' || c == '>' || c == '=') {
             if (params.length < 64) params.append(c)
             return
         }
+        if (c in ' '..'/') {
+            intermediate = true
+            return
+        }
         state = State.TEXT
+        if (intermediate) return
         val private = params.startsWith("?")
         val args = params.removePrefix("?").removePrefix(">").removePrefix("=").split(';').map { it.trim().toIntOrNull() }
         fun arg(i: Int, default: Int = 1) = args.getOrNull(i)?.takeIf { it != 0 } ?: default

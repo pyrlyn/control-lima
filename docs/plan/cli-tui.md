@@ -1,3 +1,10 @@
+---
+title: "CLI and TUI (v2)"
+tags:
+  - control-lima
+  - spec
+---
+
 # CLI and TUI (v2)
 
 - `control-lima` (default): start the server.

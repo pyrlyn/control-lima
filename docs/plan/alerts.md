@@ -1,3 +1,10 @@
+---
+title: "Alerts and notifications"
+tags:
+  - control-lima
+  - spec
+---
+
 # Alerts and notifications
 
 ## Built-in rules (enabled by default, editable)

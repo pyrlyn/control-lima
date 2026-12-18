@@ -1,3 +1,10 @@
+---
+title: "Settings & Access page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Settings & Access
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-2230 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-4261 (light)

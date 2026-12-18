@@ -1,3 +1,10 @@
+---
+title: "Templates page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Templates
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-2019 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-4050 (light)

@@ -1,3 +1,10 @@
+---
+title: "Kubernetes in Colima (v2)"
+tags:
+  - control-lima
+  - spec
+---
+
 # Kubernetes in Colima (v2)
 
 - Detect `colima start --kubernetes` profiles (`runtime` contains `k3s`) and Lima k3s/k8s templates.

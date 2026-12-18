@@ -266,6 +266,37 @@ class ApiTest {
     }
 
     @Test
+    fun `restore refuses a new vm name that is not a lima name`() {
+        val path = "lima/tc-dev-1/lima.yaml"
+        val manifest = """{"id":"x","createdMillis":1,"scheduled":false,"sizeBytes":0,"items":[{"target":"vm:lima/tc-dev-1","path":"$path","sha256":"","sizeBytes":8}]}"""
+        val archive = controllima.server.backup.Tar.gzip(listOf("manifest.json" to manifest.encodeToByteArray(), path to "cpus: 2\n".encodeToByteArray()), 1)
+        val id = server.services.backups.import(archive).id
+        // From the tmp directory this name leads to <test dir>/escaped/vm-<time>.yaml.
+        val name = "x/../../../escaped/vm"
+        val r = call("POST", "${ApiRoutes.BACKUPS}/$id/restore", """{"targets":["vm:lima/tc-dev-1"],"confirmName":"$name","newName":"$name"}""")
+        assertEquals(400, r.status, r.body)
+        assertTrue(!dir.resolve("escaped").exists(), "nothing is written outside the tmp directory")
+    }
+
+    @Test
+    fun `a custom template is deleted by its file name, whatever id its content claims`() {
+        val victim = server.paths.dataDir.resolve("victim.json").apply { writeText("{}") }
+        val file = server.paths.templates.resolve("custom-1.json")
+        file.writeText("""{"id":"../victim","name":"n","base":"custom","description":"","builtIn":false,"yaml":"cpus: 1"}""")
+        assertTrue(runCatching { server.services.templates.delete("../victim") }.isFailure)
+        assertTrue(victim.exists(), "a file outside the templates directory is never deleted")
+        assertEquals(204, call("DELETE", "${ApiRoutes.TEMPLATES}/custom-1").status)
+        assertTrue(!file.exists())
+    }
+
+    @Test
+    fun `unknown alert rules and alerts answer 404`() {
+        assertEquals(404, call("PUT", "${ApiRoutes.ALERT_RULES}/nope", """{"id":"nope","name":"n","metric":"cpu","threshold":1.0}""").status)
+        assertEquals(404, call("POST", "${ApiRoutes.ALERT_RULES}/nope/silence", """{"minutes":5}""").status)
+        assertEquals(404, call("POST", "${ApiRoutes.ALERTS}/nope/ack", "{}").status)
+    }
+
+    @Test
     fun `unknown api path is 404 and wrong method is 405`() {
         assertEquals(404, call("GET", "/api/nope").status)
         assertEquals(405, call("PUT", ApiRoutes.VMS, "{}").status)

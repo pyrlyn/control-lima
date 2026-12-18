@@ -1,3 +1,10 @@
+---
+title: "Logs"
+tags:
+  - control-lima
+  - spec
+---
+
 # Logs
 
 ## Sources

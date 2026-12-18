@@ -1,3 +1,10 @@
+---
+title: "Risks"
+tags:
+  - control-lima
+  - spec
+---
+
 # Risks
 
 | Risk | Impact | Mitigation |
