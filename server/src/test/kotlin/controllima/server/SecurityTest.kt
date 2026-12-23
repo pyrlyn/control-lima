@@ -124,4 +124,36 @@ class SecurityTest {
         assertEquals(false, router.match("POST", "/api/vms/lima/x")!!.methodAllowed)
         assertNull(router.match("GET", "/api/other"))
     }
+
+    @Test
+    fun `redactor masks prefixed keys and quoted values with spaces`() {
+        val r = Redactor(emptyList())
+        for (line in listOf(
+            "db_password: hunter2secret",
+            "MYSQL_ROOT_PASSWORD=hunter2secret",
+            "GITHUB_TOKEN=abc12345",
+            "api_key: \"abc def ghi\"",
+            "token: 'quoted secret value'",
+        )) {
+            val masked = r.redact(line)
+            assertFalse("hunter2secret" in masked || "abc12345" in masked || "abc def" in masked || "quoted secret" in masked, masked)
+            assertTrue(Redactor.MASK in masked, masked)
+            assertTrue(r.scan(line).isNotEmpty(), "not flagged: $line")
+        }
+        // Plain words that merely contain no secret key stay untouched.
+        assertEquals("cpus: 4", r.redact("cpus: 4"))
+    }
+
+    @Test
+    fun `redactor masks the whole private key block`() {
+        val r = Redactor(emptyList())
+        val text = "before\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\nc2VjcmV0LWtleS1ib2R5\n-----END OPENSSH PRIVATE KEY-----\nafter"
+        val masked = r.redact(text)
+        assertFalse("b3BlbnNzaC" in masked, masked)
+        assertFalse("c2VjcmV0" in masked, masked)
+        assertTrue(masked.startsWith("before\n"), masked)
+        assertTrue(masked.endsWith("\nafter"), masked)
+        val unterminated = r.redact("-----BEGIN RSA PRIVATE KEY-----\nMIIEsecret\nmore")
+        assertFalse("MIIEsecret" in unterminated || "more" in unterminated, unterminated)
+    }
 }
