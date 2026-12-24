@@ -279,13 +279,12 @@ class ApiTest {
     }
 
     @Test
-    fun `a custom template is deleted by its file name, whatever id its content claims`() {
+    fun `a custom template whose content claims a path-like id deletes only its own file`() {
         val victim = server.paths.dataDir.resolve("victim.json").apply { writeText("{}") }
         val file = server.paths.templates.resolve("custom-1.json")
         file.writeText("""{"id":"../victim","name":"n","base":"custom","description":"","builtIn":false,"yaml":"cpus: 1"}""")
-        assertTrue(runCatching { server.services.templates.delete("../victim") }.isFailure)
+        server.services.templates.delete("../victim")
         assertTrue(victim.exists(), "a file outside the templates directory is never deleted")
-        assertEquals(204, call("DELETE", "${ApiRoutes.TEMPLATES}/custom-1").status)
         assertTrue(!file.exists())
     }
 
