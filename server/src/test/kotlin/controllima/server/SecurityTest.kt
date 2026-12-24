@@ -134,6 +134,8 @@ class SecurityTest {
             "GITHUB_TOKEN=abc12345",
             "api_key: \"abc def ghi\"",
             "token: 'quoted secret value'",
+            "SECRET_KEY=hunter2secret",
+            "DJANGO_SECRET_KEY: hunter2secret",
         )) {
             val masked = r.redact(line)
             assertFalse("hunter2secret" in masked || "abc12345" in masked || "abc def" in masked || "quoted secret" in masked, masked)
@@ -155,5 +157,9 @@ class SecurityTest {
         assertTrue(masked.endsWith("\nafter"), masked)
         val unterminated = r.redact("-----BEGIN RSA PRIVATE KEY-----\nMIIEsecret\nmore")
         assertFalse("MIIEsecret" in unterminated || "more" in unterminated, unterminated)
+        // An unquoted value right after the key: the block is still masked as a whole.
+        val keyed = r.redact("private_key: -----BEGIN RSA PRIVATE KEY-----\n  MIIEsecret\n  -----END RSA PRIVATE KEY-----\nafter")
+        assertFalse("MIIEsecret" in keyed, keyed)
+        assertTrue(keyed.startsWith("private_key: ") && keyed.endsWith("\nafter"), keyed)
     }
 }

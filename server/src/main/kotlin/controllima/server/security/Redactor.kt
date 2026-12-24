@@ -32,20 +32,21 @@ class Redactor(userPatterns: List<String>) {
         const val MASK = "[REDACTED]"
 
         private val BUILT_IN = listOf(
-            // The key may carry a prefix (MYSQL_ROOT_PASSWORD, db_password, GITHUB_TOKEN); the value may be
-            // double- or single-quoted and contain spaces.
-            Pattern(
-                "key=value secret",
-                Regex(
-                    """(?i)(?<![A-Za-z0-9])[A-Za-z0-9_.-]*(password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)\b\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s"']{4,})""",
-                ),
-                2,
-            ),
-            // The whole PEM block, not just its BEGIN line; an unterminated block is masked to the end.
+            // The whole PEM block, not just its BEGIN line; an unterminated block is masked to the end. It runs
+            // first: the key=value pattern would mask "-----BEGIN" after `private_key:` and hide the block.
             Pattern(
                 "private key block",
                 Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z)"""),
                 null,
+            ),
+            // The key may carry a prefix (MYSQL_ROOT_PASSWORD, db_password, GITHUB_TOKEN, DJANGO_SECRET_KEY);
+            // the value may be double- or single-quoted and contain spaces.
+            Pattern(
+                "key=value secret",
+                Regex(
+                    """(?i)(?<![A-Za-z0-9])[A-Za-z0-9_.-]*(password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key)\b\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s"']{4,})""",
+                ),
+                2,
             ),
             Pattern("GitHub token", Regex("\\bgh[pousr]_[A-Za-z0-9]{30,}"), null),
             Pattern("AWS access key", Regex("\\bAKIA[0-9A-Z]{16}\\b"), null),
