@@ -88,7 +88,13 @@ class TemplateService(
     fun delete(id: String) {
         val template = get(id)
         if (template.builtIn) conflict("Built-in templates cannot be deleted")
-        File(paths.templates, "$id.json").delete()
+        // The id comes from the file's content (a restored or imported backup can carry any id), so the
+        // file is found by its stored id and only direct children of the templates directory are removed.
+        val root = paths.templates.canonicalFile
+        paths.templates.listFiles { f -> f.name.endsWith(".json") }.orEmpty()
+            .filter { f -> runCatching { ApiJson.decodeFromString(VmTemplate.serializer(), f.readText()).id }.getOrNull() == id }
+            .filter { f -> f.canonicalFile.parentFile == root }
+            .forEach { it.delete() }
     }
 
     /** What would run: the exact `limactl create` command and, for YAML-based templates, the generated file. */

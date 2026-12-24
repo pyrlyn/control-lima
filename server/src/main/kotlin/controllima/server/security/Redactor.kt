@@ -32,8 +32,21 @@ class Redactor(userPatterns: List<String>) {
         const val MASK = "[REDACTED]"
 
         private val BUILT_IN = listOf(
-            Pattern("key=value secret", Regex("(?i)\\b(password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)\\b\\s*[:=]\\s*\"?([^\\s\"']{4,})"), 2),
-            Pattern("private key block", Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----"), null),
+            // The key may carry a prefix (MYSQL_ROOT_PASSWORD, db_password, GITHUB_TOKEN); the value may be
+            // double- or single-quoted and contain spaces.
+            Pattern(
+                "key=value secret",
+                Regex(
+                    """(?i)(?<![A-Za-z0-9])[A-Za-z0-9_.-]*(password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)\b\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s"']{4,})""",
+                ),
+                2,
+            ),
+            // The whole PEM block, not just its BEGIN line; an unterminated block is masked to the end.
+            Pattern(
+                "private key block",
+                Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z)"""),
+                null,
+            ),
             Pattern("GitHub token", Regex("\\bgh[pousr]_[A-Za-z0-9]{30,}"), null),
             Pattern("AWS access key", Regex("\\bAKIA[0-9A-Z]{16}\\b"), null),
             Pattern("Slack token", Regex("\\bxox[baprs]-[A-Za-z0-9-]{10,}"), null),
