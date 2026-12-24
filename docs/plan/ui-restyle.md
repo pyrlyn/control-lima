@@ -1,3 +1,10 @@
+---
+title: "UI restyle to the Figma design"
+tags:
+  - control-lima
+  - spec
+---
+
 # UI restyle to the Figma design
 
 The web UI used Material 3's default colour schemes and font. The Figma file

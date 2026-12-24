@@ -1,3 +1,10 @@
+---
+title: "Architecture"
+tags:
+  - control-lima
+  - spec
+---
+
 # Architecture
 
 ## Overview
@@ -63,4 +70,4 @@ The web bundle is served from the server's classpath (v1: `server` packages `web
 ## Configuration and data dirs
 
 `~/.config/control-lima/config.json` (settings), `~/.local/share/control-lima/` (SQLite, audit log,
-backups). Overridable with `--data-dir`. See [settings.md](settings.md).
+backups). Overridable with `--data-dir`. See [[settings|settings.md]].

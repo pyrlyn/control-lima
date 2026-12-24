@@ -1,3 +1,10 @@
+---
+title: "Container detail page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Container detail
 
 Figma: TBD (no frame in the file yet)

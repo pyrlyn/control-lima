@@ -1,3 +1,10 @@
+---
+title: "Metrics, history and charts"
+tags:
+  - control-lima
+  - spec
+---
+
 # Metrics, history and charts
 
 ## What we measure

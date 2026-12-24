@@ -1,3 +1,10 @@
+---
+title: "Backup and restore"
+tags:
+  - control-lima
+  - spec
+---
+
 # Backup and restore
 
 ## What is backed up

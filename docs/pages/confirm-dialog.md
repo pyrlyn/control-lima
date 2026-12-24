@@ -1,3 +1,10 @@
+---
+title: "Confirm destructive action dialog"
+tags:
+  - control-lima
+  - reference
+---
+
 # Confirm destructive action dialog
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-620 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-2651 (light)

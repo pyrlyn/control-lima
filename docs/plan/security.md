@@ -1,3 +1,10 @@
+---
+title: "Security"
+tags:
+  - control-lima
+  - spec
+---
+
 # Security
 
 ## Threat model

@@ -67,6 +67,7 @@ pushes start nothing: comment `/ci` or `run ci` on the pull request to run it fo
 
 ## Docs
 
+- [Documentation home](docs/Home.md): the map of every note (the repository is an Obsidian vault).
 - [Product plan](docs/plan/README.md): phases MVP → v1 → v2, architecture, API, metrics, alerts, auth, security, risks.
 - [Pages](docs/pages/README.md): one file per screen.
 - [AGENTS.md](AGENTS.md): rules for contributors and coding agents.

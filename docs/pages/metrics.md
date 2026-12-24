@@ -1,3 +1,10 @@
+---
+title: "Metrics page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Metrics
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-1578 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-3609 (light)

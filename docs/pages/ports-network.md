@@ -1,3 +1,10 @@
+---
+title: "Ports & Network page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Ports & Network
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-1469 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-3500 (light)

@@ -1,3 +1,10 @@
+---
+title: "Access, roles and audit"
+tags:
+  - control-lima
+  - spec
+---
+
 # Access, roles and audit
 
 ## Default: single user, per-launch token

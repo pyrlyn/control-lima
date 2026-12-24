@@ -1,3 +1,10 @@
+---
+title: "Settings"
+tags:
+  - control-lima
+  - spec
+---
+
 # Settings
 
 - Config file `~/.config/control-lima/config.json` (JSON via kotlinx.serialization), editable in the UI;

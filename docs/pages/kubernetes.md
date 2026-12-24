@@ -1,3 +1,10 @@
+---
+title: "Kubernetes page"
+tags:
+  - control-lima
+  - reference
+---
+
 # Kubernetes
 
 Figma: https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-1225 (dark), https://www.figma.com/design/QgRQevknzGb74dkcz4FfAN/ControlLima?node-id=1-3256 (light)

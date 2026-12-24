@@ -240,6 +240,8 @@ class BackupService(
                 val lima = backends.lima(ref.home) ?: throw IllegalArgumentException("Lima home ${ref.home} is not configured")
                 if (request.newName != null || vm == null) {
                     val name = request.newName ?: ref.name
+                    // The name becomes part of a temp file path, so it is checked here, not only by limactl.
+                    require(controllima.shared.Names.isValidVmName(name)) { "Invalid VM name: $name" }
                     if (inventory.find(ref.copy(name = name)) != null) conflict("A VM named $name already exists")
                     val file = File(paths.tmp, "restore-$name-${clock()}.yaml")
                     writePrivate(file, yaml)

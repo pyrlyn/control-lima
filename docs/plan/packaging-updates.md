@@ -1,3 +1,10 @@
+---
+title: "Packaging, distribution, updates"
+tags:
+  - control-lima
+  - spec
+---
+
 # Packaging, distribution, updates
 
 - `./gradlew :cli:installDist` → `cli/build/install/control-lima/bin/control-lima` (JVM, needs JDK 21).
