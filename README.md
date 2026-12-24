@@ -57,10 +57,13 @@ the menu bar).
 ```sh
 ./gradlew build                               # everything, all tests, web bundle packed into the CLI jar
 ./gradlew :web:wasmJsBrowserDistribution      # web bundle alone, in web/build/dist/wasmJs/productionExecutable
-kotlin ci.main.kts                            # regenerate .github/workflows/ci.yml
+kotlin ci.main.kts                            # regenerate .github/workflows/*.yml
 ```
 
 Provider tests use recorded JSON fixtures and never start VMs.
+
+CI starts once per pull request, when it is opened, reopened or marked ready for review. Drafts and later
+pushes start nothing: comment `/ci` or `run ci` on the pull request to run it for the last commit.
 
 ## Docs
 
