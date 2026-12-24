@@ -4,11 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
 permissions:
   contents: read
+# A pull request and the manual runs on its branch share a group, so a new run replaces the old one.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.sha || github.event.pull_request.head.label || format('{0}:{1}', github.repository_owner, github.ref_name) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 jobs:
   build:
     name: Build and test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -25,3 +32,12 @@ jobs:
         run: ./gradlew build :cli:installDist --console=plain
       - name: Web app is packaged
         run: unzip -l cli/build/libs/cli-*.jar | grep -q 'web/index.html'
+  manual-result:
+    name: manual result
+    needs: [build]
+    if: always() && github.event_name == 'workflow_dispatch'
+    permissions:
+      statuses: write
+    uses: pyrlyn/ci/.github/workflows/ci-report.yml@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+    with:
+      needs: ${{ toJSON(needs) }}
