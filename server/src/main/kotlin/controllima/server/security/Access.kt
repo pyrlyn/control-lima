@@ -204,8 +204,10 @@ class AccessControl(
                 sessions.remove(sid)
                 return null
             }
-            // A deleted or demoted user loses access at once.
-            val current = users.list().firstOrNull { it.username == user.username } ?: return null.also { sessions.remove(sid) }
+            // A deleted or demoted user loses access at once. The creation time tells a user deleted and
+            // created again under the same name (a new person, or a password reset) from the one who logged in.
+            val current = users.list().firstOrNull { it.username == user.username && it.createdMillis == user.createdMillis }
+                ?: return null.also { sessions.remove(sid) }
             return Principal(current.username, current.role, "session:${Secrets.sha256(sid)}", Principal.Via.SESSION)
         }
         return null
