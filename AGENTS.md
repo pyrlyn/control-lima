@@ -62,7 +62,9 @@ All code, comments, commit messages and docs are in English. The UI is English o
 
 ## CI
 
-GitHub Actions workflows are generated from `ci.main.kts` (`kotlin ci.main.kts`). Never edit
+GitHub Actions workflows are generated from the CUE package in `ci/cue`, which takes the shared rules
+from [pyrlyn/ci](https://github.com/pyrlyn/ci). Edit the CUE and run `bash ci/cue/gen.sh`
+(`… check` is what CI runs, `… update` takes the newest pyrlyn/ci). Never edit
 `.github/workflows/*.yml` by hand.
 
 ## Safety rules for the product

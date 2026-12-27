@@ -8,3 +8,4 @@ local.properties
 kotlin-js-store/
 .obsidian/workspace*.json
 .obsidian/cache
+ci/cue/.deps/

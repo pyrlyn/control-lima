@@ -15,4 +15,4 @@ tags:
 - Web: page state logic in plain Kotlin view models tested on jvm; screenshot tests later.
 - No test ever runs real `limactl`, `colima` or Docker, or starts a VM. An opt-in `integrationTest` task
   (v1) may run read-only commands against the developer's machine.
-- CI: `ci.main.kts` → `.github/workflows/ci.yml`: build + tests, web distribution.
+- CI: `ci/cue` → `.github/workflows/ci.yml`: build + tests, web distribution.

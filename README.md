@@ -57,7 +57,7 @@ the menu bar).
 ```sh
 ./gradlew build                               # everything, all tests, web bundle packed into the CLI jar
 ./gradlew :web:wasmJsBrowserDistribution      # web bundle alone, in web/build/dist/wasmJs/productionExecutable
-kotlin ci.main.kts                            # regenerate .github/workflows/*.yml
+bash ci/cue/gen.sh                            # regenerate .github/workflows/*.yml
 ```
 
 Provider tests use recorded JSON fixtures and never start VMs.
