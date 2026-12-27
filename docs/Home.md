@@ -48,3 +48,7 @@ Index: [[docs/pages/README|Pages]]. The list matches the `Page` enum in
 - [README.md](../README.md): short introduction and quick start.
 - [AGENTS.md](../AGENTS.md): rules for contributors, including the documentation rules.
 - [PROMPT.md](../PROMPT.md): the implementation prompt the project was built from.
+
+## Review notes
+
+- [[2026-12-27-review-notes|Review notes (Dec 27)]]: remarks from the review of Dec 27, 2026.
