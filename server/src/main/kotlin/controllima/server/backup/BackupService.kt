@@ -173,7 +173,8 @@ class BackupService(
         manifests.remove(id)
     }
 
-    fun sizeBytes(): Long = dir.listFiles().orEmpty().sumOf { it.length() }
+    /** Every file under the backups directory, the copies kept by restores in `pre-restore/` included. */
+    fun sizeBytes(): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     /** Validates an uploaded archive and stores it under a fresh id. */
     @Synchronized

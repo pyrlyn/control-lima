@@ -266,6 +266,13 @@ class ApiTest {
     }
 
     @Test
+    fun `backup size counts the copies kept by restores`() {
+        val kept = server.paths.backups.resolve("pre-restore").apply { mkdirs() }.resolve("lima.yaml-1")
+        kept.writeBytes(ByteArray(1234))
+        assertEquals(1234L, server.services.backups.sizeBytes())
+    }
+
+    @Test
     fun `restore refuses a new vm name that is not a lima name`() {
         val path = "lima/tc-dev-1/lima.yaml"
         val manifest = """{"id":"x","createdMillis":1,"scheduled":false,"sizeBytes":0,"items":[{"target":"vm:lima/tc-dev-1","path":"$path","sha256":"","sizeBytes":8}]}"""

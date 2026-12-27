@@ -83,6 +83,21 @@ class SecurityTest {
     }
 
     @Test
+    fun `a session ends when its user is deleted and created again`() {
+        var now = 1_000L
+        val users = UserStore(dir.resolve("u3.json")) { now++ }
+        users.create("bob", "correct horse battery", Role.ADMIN)
+        val access = AccessControl(config, TokenStore(dir.resolve("t5.json")), users, { true }) { now }
+        val (sid, _) = assertNotNull(access.login("bob", "correct horse battery"))
+        fun request() = Request("GET", ApiRoutes.SESSION, headers = mapOf("Cookie" to "${ApiRoutes.SESSION_COOKIE}=$sid"))
+        assertEquals("bob", access.authenticate(request())?.actor)
+        // A password reset is a delete and a create; the old session must not carry over to the new account.
+        assertTrue(users.delete("bob"))
+        users.create("bob", "another long password", Role.VIEWER)
+        assertNull(access.authenticate(request()))
+    }
+
+    @Test
     fun `audit log redacts secret params and filters by actor`() {
         val log = AuditLog(dir.resolve("audit.log"))
         log.record("owner", Role.ADMIN, "token.create", null, mapOf("name" to "ci", "password" to "hunter2hunter2"), "ok", 3)
