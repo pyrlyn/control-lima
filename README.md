@@ -1,11 +1,4 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo.svg" alt="control-lima logo" width="96" height="96">
-  </picture>
-</p>
-
-# ControlLima
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> ControlLima</h1>
 
 A local control panel and dashboard for [Lima](https://lima-vm.io) and [Colima](https://github.com/abiosoft/colima).
 One command starts a localhost-only web UI that shows your VMs and containers, their ports, IPs, images
