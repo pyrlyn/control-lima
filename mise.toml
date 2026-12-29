@@ -4,7 +4,7 @@ min_version = "2026.11.14"
 
 [tools]
 java = "temurin-21"
-gradle = "9.8.2"
+gradle = "9.9.4"
 
 [tasks.start]
 description = "Start ControlLima on http://127.0.0.1:8787 and open the browser"
