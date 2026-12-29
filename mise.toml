@@ -1,6 +1,6 @@
 # Toolchain, installed with `mise install`. Keep gradle in step with the wrapper.
 
-min_version = "2026.11.14"
+min_version = "2026.12.15"
 
 [tools]
 java = "temurin-21"
