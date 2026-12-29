@@ -1,3 +1,6 @@
+> [!WARNING]
+> **In development.** This project has no stable release yet.
+
 # ControlLima
 
 A local control panel and dashboard for [Lima](https://lima-vm.io) and [Colima](https://github.com/abiosoft/colima).
