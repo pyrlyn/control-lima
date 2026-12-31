@@ -21,6 +21,8 @@ Map of the vault. The repository root is the vault; notes live in `docs/`.
 
 Index: [[docs/plan/README|Product plan]] (goals, non-goals, phases).
 
+What is left to do, by priority: [[remaining-work|Remaining work]].
+
 | Area | Notes |
 |---|---|
 | Structure | [[docs/plan/architecture\|architecture]], [[api]], [[settings]], [[testing]], [[risks]] |
