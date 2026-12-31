@@ -33,7 +33,7 @@ audited.
 ## Multi-user (optional, v1)
 
 - Off by default. When on: local accounts (username + password hashed with PBKDF2 from the JDK), session
-  cookie (`HttpOnly`, `SameSite=Strict`), roles per user.
+  cookie (`HttpOnly`, `SameSite=Strict`), roles per user. A restart of the server ends all sessions, see [[security]].
 - No external IdP in v1. OIDC is a v2 idea and would need approval for a dependency.
 
 ## Audit log
