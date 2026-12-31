@@ -1,11 +1,15 @@
 package controllima.server
 
 import controllima.providers.process.ScriptedRunner
+import controllima.server.backup.BackupService
+import controllima.server.backup.Tar
 import controllima.server.http.Request
 import controllima.server.http.Response
+import controllima.server.security.Principal
 import controllima.shared.ApiJson
 import controllima.shared.ApiRoutes
 import controllima.shared.CreatedToken
+import controllima.shared.RestoreRequest
 import controllima.shared.Role
 import controllima.shared.Session
 import controllima.shared.VmList
@@ -270,6 +274,34 @@ class ApiTest {
         val kept = server.paths.backups.resolve("pre-restore").apply { mkdirs() }.resolve("lima.yaml-1")
         kept.writeBytes(ByteArray(1234))
         assertEquals(1234L, server.services.backups.sizeBytes())
+    }
+
+    @Test
+    fun `restores keep the newest copies of each file they overwrite`() {
+        val s = server.services
+        var now = 1_800_000_000_000L
+        val backups = BackupService(server.paths, s.backends, s.inventory, s.actions, { s.settings.current }) { now }
+        val rules = server.paths.alerts.resolve("rules.json")
+        val items = listOf("controllima/alerts/rules.json", "controllima/templates/a.json")
+        val manifest = """{"id":"x","createdMillis":1,"scheduled":false,"sizeBytes":0,"items":[${items.joinToString { """{"target":"settings","path":"$it","sha256":"","sizeBytes":2}""" }}]}"""
+        val id = backups.import(Tar.gzip(listOf("manifest.json" to manifest.encodeToByteArray()) + items.map { it to "[]".encodeToByteArray() }, 1)).id
+        val kept = server.paths.backups.resolve("pre-restore").apply { mkdirs() }
+        // Another VM whose name ends in digits, and a file the user put there.
+        kept.resolve("dev-1-1700000000000").writeText("other vm")
+        kept.resolve("notes.txt").writeText("mine")
+        val principal = Principal("owner", Role.ADMIN, "test", Principal.Via.LAUNCH_TOKEN)
+        server.paths.templates.resolve("a.json").writeText("{}")
+        repeat(BackupService.KEEP_PREVIOUS + 3) { n ->
+            now++
+            rules.writeText("$n")
+            backups.restore(id, RestoreRequest(listOf("settings"), "settings"), principal)
+        }
+        val copies = kept.listFiles()!!.map { it.name }
+        val ofRules = copies.filter { "rules.json" in it }.sorted()
+        assertEquals(BackupService.KEEP_PREVIOUS, ofRules.size)
+        assertEquals((3 until BackupService.KEEP_PREVIOUS + 3).map { "$it" }, ofRules.map { kept.resolve(it).readText() }, "the oldest copies went")
+        assertEquals(BackupService.KEEP_PREVIOUS, copies.count { "a.json" in it }, "each file has its own count")
+        assertTrue("dev-1-1700000000000" in copies && "notes.txt" in copies)
     }
 
     @Test

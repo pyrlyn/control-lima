@@ -47,6 +47,7 @@ class BackupService(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val dir get() = paths.backups
+    private val preRestore get() = File(dir, "pre-restore")
     private val manifests = mutableMapOf<String, Pair<Long, BackupInfo>>()
 
     private fun redactor() = Redactor(settings().redactionPatterns)
@@ -259,7 +260,8 @@ class BackupService(
                     created += name
                 } else {
                     val dest = vm.dir?.let { File(it, "lima.yaml") } ?: throw IllegalStateException("VM ${ref.name} has no instance directory")
-                    keepPrevious(dest, ref.name)
+                    // Two homes may have a VM of the same name.
+                    keepPrevious(dest, ref.name + (ref.home?.let { "_${homeKey(it)}" } ?: ""))
                     writePrivate(dest, yaml)
                     restored += target
                     if (vm.status == VmStatus.RUNNING || vm.status == VmStatus.UNRESPONSIVE) restart += target
@@ -298,11 +300,20 @@ class BackupService(
         else -> null
     }
 
-    /** The file being overwritten is kept next to the backups, never in the VM directory. */
+    /** The file being overwritten is kept next to the backups, never in the VM directory; see [prunePrevious]. */
     private fun keepPrevious(dest: File, label: String) {
         if (!dest.isFile) return
-        val keep = File(dir, "pre-restore/${label.replace(Regex("[^A-Za-z0-9_.-]"), "_")}-${clock()}")
+        val keep = File(preRestore, "${label.replace(Regex("[^A-Za-z0-9_.-]"), "_")}-${clock()}")
         writePrivate(keep, dest.readBytes())
+        prunePrevious()
+    }
+
+    /** Leaves the newest [KEEP_PREVIOUS] copies of every file; a name that is not `<label>-<time>` is not ours. */
+    private fun prunePrevious() {
+        preRestore.listFiles().orEmpty()
+            .mapNotNull { f -> PREVIOUS.matchEntire(f.name)?.let { m -> Triple(m.groupValues[1], m.groupValues[2].toLongOrNull() ?: return@let null, f) } }
+            .groupBy { it.first }
+            .values.forEach { copies -> copies.sortedByDescending { it.second }.drop(KEEP_PREVIOUS).forEach { it.third.delete() } }
     }
 
     // ---------- schedule ----------
@@ -323,9 +334,12 @@ class BackupService(
         const val MANIFEST = "manifest.json"
         const val SETTINGS = "settings"
         const val LIMA_CONFIG = "lima-config"
+        /** Copies kept of each file that restores overwrite. */
+        const val KEEP_PREVIOUS = 10
         private const val MAX_UPLOAD = 64 * 1024 * 1024
         private const val MAX_DIFF = 512 * 1024
         private val ID = Regex("^[A-Za-z0-9_.-]{1,128}$")
+        private val PREVIOUS = Regex("^(.+)-([0-9]+)$")
         private val TEMPLATE_FILE = Regex("^[A-Za-z0-9_.-]{1,80}\\.json$")
         private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
     }
