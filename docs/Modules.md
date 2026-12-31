@@ -52,6 +52,8 @@ both sides need.
 - [UiLogic.kt](../shared/src/commonMain/kotlin/controllima/shared/UiLogic.kt): `Format`, `Confirm`
   (the type-to-confirm rule, also checked by the server), `LineDiff`, `ChartMath`, `VmTable`,
   `SampleWindow`.
+- [ToolVersions.kt](../shared/src/commonMain/kotlin/controllima/shared/ToolVersions.kt): the tested
+  version range of Lima and of Colima, and the warning for a version outside it.
 - [Terminal.kt](../shared/src/commonMain/kotlin/controllima/shared/Terminal.kt): `TerminalScreen`, a
   small VT100/xterm screen for the web terminal.
 
