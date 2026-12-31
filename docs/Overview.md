@@ -54,7 +54,8 @@ The UI is English only ([[i18n-accessibility]]).
 - Every external call has a timeout. A VM that the CLI reports as running but that does not answer a
   probe is shown as `UNRESPONSIVE`.
 - Tools are read through machine formats (`--json`, the Docker Engine API, the Kubernetes API), never
-  through human-readable tables.
+  through human-readable tables. The one exception is the single line of `colima --version`: Colima has
+  no JSON form of its version, and any other answer counts as unknown.
 
 See [[security]] and [[auth]] for the reasoning, and [[docs/Architecture|Architecture]] for where
 each rule lives in the code.

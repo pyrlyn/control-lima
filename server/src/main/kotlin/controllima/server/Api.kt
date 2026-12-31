@@ -786,6 +786,7 @@ class AboutService(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     @Volatile private var lima: Pair<Long, String?>? = null
+    @Volatile private var colima: Pair<Long, String?>? = null
     @Volatile private var latest: Pair<Long, String?>? = null
 
     fun limaVersion(): String? {
@@ -795,11 +796,18 @@ class AboutService(
         return v
     }
 
+    fun colimaVersion(): String? {
+        colima?.takeIf { clock() - it.first < 600_000 }?.let { return it.second }
+        val v = runCatching { backends.colima().version() }.getOrNull()
+        colima = clock() to v
+        return v
+    }
+
     fun info(): controllima.shared.AboutInfo {
         val warnings = buildList {
             if (limaVersion() == null) add("limactl was not found or did not answer; Lima VMs are not shown")
         }
-        return controllima.shared.AboutInfo(config.version, paths.dataDir.path, paths.configFile.path, limaVersion(), null, warnings, latest?.second)
+        return controllima.shared.AboutInfo(config.version, paths.dataDir.path, paths.configFile.path, limaVersion(), colimaVersion(), warnings, latest?.second)
     }
 
     /** Once a day, only when the user turned it on; sends nothing but the request itself. */

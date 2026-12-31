@@ -1,5 +1,6 @@
 package controllima.providers.colima
 
+import controllima.providers.process.CommandResult
 import controllima.providers.process.ScriptedRunner
 import controllima.shared.VmSource
 import controllima.shared.VmStatus
@@ -34,6 +35,17 @@ class ColimaProviderTest {
     @Test
     fun failureBecomesException() {
         assertFailsWith<ColimaException> { ColimaCliProvider(ScriptedRunner(fallback = ScriptedRunner.fail())).list() }
+    }
+
+    @Test
+    fun versionAcceptsOnlyTheVersionLine() {
+        fun version(result: CommandResult) = ColimaCliProvider(ScriptedRunner(listOf("colima --version" to result))).version()
+        assertEquals("0.9.1", version(ScriptedRunner.ok("colima version 0.9.1\n")))
+        assertEquals("0.8.0", version(ScriptedRunner.ok("colima version v0.8.0\n")))
+        assertEquals(null, version(ScriptedRunner.ok("colima version development\n")))
+        assertEquals(null, version(ScriptedRunner.ok("colima version 0.9.1\ngit commit: abc\n")))
+        assertEquals(null, version(ScriptedRunner.fail("no such command")))
+        assertEquals(null, version(ScriptedRunner.timeout))
     }
 
     @Test

@@ -24,6 +24,9 @@ data class ColimaStatus(val dockerSocket: String?, val kubernetes: Boolean, val 
 interface ColimaProvider {
     fun list(): List<Vm>
 
+    /** Version of the installed `colima`, or null when it is missing, silent or answers in an unknown form. */
+    fun version(): String? = null
+
     /** Path of the Docker socket of [profile], if Colima exposes one. */
     fun dockerSocket(profile: String): String
 
@@ -80,6 +83,15 @@ class ColimaCliProvider(
 
     override fun probe(profile: String, timeout: Duration): Boolean =
         runner.run(cmd("ssh", "--profile", profileName(profile), "--", "true"), timeout).ok
+
+    /**
+     * Colima has no JSON form of its version, so this accepts exactly the one line `colima version X` and
+     * nothing else. `--version` is used because the `version` command also calls into a running VM.
+     */
+    override fun version(): String? {
+        val result = runCatching { runner.run(cmd("--version"), timeout) }.getOrNull()?.takeIf { it.ok } ?: return null
+        return Regex("colima version v?([0-9][0-9A-Za-z.+-]*)").matchEntire(result.stdout.trim())?.groupValues?.get(1)
+    }
 
     override fun status(profile: String): ColimaStatus? {
         val result = runner.run(cmd("status", "--profile", profileName(profile), "--json"), timeout)
