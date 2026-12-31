@@ -178,6 +178,53 @@ object ChartMath {
     }
 }
 
+/** Words for the disk inventory (docs/pages/settings-access.md); an unknown size reads "unknown", never 0. */
+object DiskText {
+    private fun size(value: Long?, units: SizeUnits) = if (value == null) "unknown" else Format.bytes(value, units)
+
+    fun sizes(allocated: Long?, capacity: Long?, units: SizeUnits): String = "${size(allocated, units)} on disk, ${size(capacity, units)} capacity"
+
+    fun file(f: DiskFile, units: SizeUnits): String {
+        val role = when (f.role) {
+            DiskRole.BASE -> "base image ${f.name}"
+            DiskRole.ROOT -> "root disk ${f.name}"
+            DiskRole.DATA -> "data disk ${f.name}"
+        }
+        val shared = if (f.sharedWith.isEmpty()) "" else ", shared with ${f.sharedWith.joinToString()}"
+        return "$role: ${sizes(f.allocatedBytes, f.capacityBytes, units)}$shared"
+    }
+
+    fun layout(layout: DiskLayout): String = when (layout) {
+        DiskLayout.SINGLE_DISK -> "one disk for the system and the data"
+        DiskLayout.SEPARATE_DATA -> "separate data disk"
+        DiskLayout.UNKNOWN -> "unknown layout"
+    }
+
+    fun guest(d: VmDisk, units: SizeUnits): String {
+        val used = d.guestUsedBytes ?: return "root filesystem use not available"
+        val text = "root filesystem ${size(used, units)} of ${size(d.guestTotalBytes, units)} used"
+        return if (d.guestStale) "$text (last seen ${Format.timestamp(d.guestSampledAtMillis)})" else text
+    }
+
+    fun docker(d: DockerDisk, units: SizeUnits): String =
+        "images ${size(d.imagesBytes, units)}, containers ${size(d.containersBytes, units)}, volumes ${size(d.volumesBytes, units)}, " +
+            "build cache ${size(d.buildCacheBytes, units)}; reclaimable inside the VM ${size(d.reclaimableBytes, units)}"
+
+    /** What a delete does to the data of [d]; neither `limactl delete` nor `colima delete` removes a data disk. */
+    fun deleteEffects(d: VmDisk, units: SizeUnits): List<String> {
+        val data = d.files.filter { it.role == DiskRole.DATA }
+        val lost = "cannot be restored except from a backup."
+        val freed = d.files.filter { it.role != DiskRole.DATA && it.sharedWith.isEmpty() }.map { it.allocatedBytes }
+        val bytes = if (freed.isEmpty() || null in freed) null else freed.sumOf { it ?: 0 }
+        return listOf("Host space to be freed: ${bytes?.let { "up to ${Format.bytes(it, units)}" } ?: "unknown"}") + when (d.layout) {
+            DiskLayout.SINGLE_DISK -> listOf("The VM, its disk and its data are deleted and $lost")
+            DiskLayout.SEPARATE_DATA -> listOf("The VM and its root disk are deleted and $lost") +
+                data.map { "Data disk ${it.name} is kept: ${it.path}. That is not a backup." }
+            DiskLayout.UNKNOWN -> listOf("It is not known where this VM keeps its data. Everything in it may be lost and $lost")
+        } + d.problems
+    }
+}
+
 /** VM table filtering and sorting (docs/pages/vms.md). */
 object VmTable {
     enum class SortKey { STATUS, NAME, SOURCE, CPUS, MEMORY, DISK }

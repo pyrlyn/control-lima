@@ -9,16 +9,36 @@ tags:
 
 ## DL-01 — Inventory (P0)
 
-- [ ] Resolve configured Lima/Colima home and profile paths. Inventory VM basedisk/diffdisk, attached persistent data disks and detached known disks, linked to profile, backend, runtime, attachment and ownership evidence.
-- [ ] Show host free/total and physical allocated bytes separately from virtual/apparent capacity; account for sparse files and shared bases without double counting. Mark unknown or unavailable numbers explicitly.
-- [ ] Show guest filesystem usage, Docker system/df (images, containers, volumes, build cache), and equivalent read-only metrics for supported runtimes separately. Logical guest usage does not equal reclaimable host space.
-- [ ] Stopped profiles: host measurements available, guest metrics unavailable/stale; never start a VM just for inventory. Preserve disk growth trends (metrics.md).
+- [x] Resolve configured Lima/Colima home and profile paths. Inventory VM basedisk/diffdisk, attached persistent data disks and detached known disks, linked to profile, backend, runtime, attachment and ownership evidence.
+- [x] Show host free/total and physical allocated bytes separately from virtual/apparent capacity; account for sparse files and shared bases without double counting. Mark unknown or unavailable numbers explicitly.
+- [x] Show guest filesystem usage, Docker system/df (images, containers, volumes, build cache), and equivalent read-only metrics for supported runtimes separately. Logical guest usage does not equal reclaimable host space.
+- [x] Stopped profiles: host measurements available, guest metrics unavailable/stale; never start a VM just for inventory. Preserve disk growth trends (metrics.md).
 
 ## DL-02 — Version-aware semantics (P0)
 
-- [ ] Detect installed Colima/Lima version, actual profile layout and runtime capabilities independently.
-- [ ] Handle pre-0.9 single-disk profiles, upgraded legacy profiles, and fresh Colima >=0.9 profiles with separate persistent container data (initial 0.9 support: Docker, containerd, Incus, not Kubernetes). Installed version alone does not imply migration or data preservation.
-- [ ] Handle custom home, multi-profile, detached discs, unknown runtime and stopped states; never infer ownership from a filename. Disable destructive operations when preservation or ownership cannot be established.
+- [x] Detect installed Colima/Lima version, actual profile layout and runtime capabilities independently.
+- [x] Handle pre-0.9 single-disk profiles, upgraded legacy profiles, and fresh Colima >=0.9 profiles with separate persistent container data (initial 0.9 support: Docker, containerd, Incus, not Kubernetes). Installed version alone does not imply migration or data preservation.
+- [x] Handle custom home, multi-profile, detached discs, unknown runtime and stopped states; never infer ownership from a filename. Disable destructive operations when preservation or ownership cannot be established.
+
+### How the inventory decides (DL-01, DL-02)
+
+`DiskInventory` in `server/` reads files and calls `stat`; it runs no `limactl` or `colima` command.
+
+| Question | Source | When it is not clear |
+| --- | --- | --- |
+| Where is Colima's home? | `COLIMA_HOME`, `~/.colima`, `$XDG_CONFIG_HOME/colima`, `~/.config/colima`, in Colima's own order; its VMs are in `LIMA_HOME` or `<home>/_lima` | the folder of a VM is missing: layout unknown |
+| One disk or a separate data disk? | `additionalDisks` in the VM's `lima.yaml`, plus `_config/override.yaml` and `_config/default.yaml` of the Lima home | the file is missing or uses a form the small reader does not know: layout unknown, never a guess |
+| Whose data disk is it? | the same key, and the `in_use_by` lock below `_disks/<name>` | two VMs claim it, or lock and config disagree: shown as a problem |
+| Is a disk detached? | no config and no lock names it | a VM of that home has an unreadable config, or the lock names a deleted VM: the note says so |
+| What does it use? | allocated blocks, file length, and the capacity from the qcow2 header (raw: file length) | `unknown`, and every sum with it is unknown too |
+
+A file that several VMs reach by a hard or symbolic link counts once in `vmsAllocatedBytes`. Copies that
+APFS shares block by block (`limactl clone`) cannot be told apart from full copies, so for those the sum is
+an upper bound. Guest numbers cover the root filesystem only. Docker reports its own disk use; no
+equivalent is read for containerd or Incus, and the page says so.
+
+`colima delete` keeps a separate data disk and removes everything else. ControlLima therefore refuses to
+delete a Colima profile while its layout or the owner of a disk is not certain.
 
 ## DL-03 — Reclaim and explicit cleanup outcomes (P1)
 
@@ -31,6 +51,9 @@ tags:
 ## DL-04 — Test matrix (P0/P1)
 
 Use injected inventory/runtime/operation adapters and canned outputs; tests must not delete real VM or container data.
+
+`DiskInventoryTest` covers the rows up to "Sparse files, shared base", without the preservation mode of DL-03.
+The rows after that belong to DL-03 and are open.
 
 | Fixture | Expected behavior |
 | --- | --- |

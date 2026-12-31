@@ -89,4 +89,40 @@ class UiLogicTest {
         assertEquals("\"say \"\"hi\"\"\"", Format.csvCell("say \"hi\""))
         assertEquals("\"'=cmd()\"", Format.csvCell("=cmd()"))
     }
+
+    @Test
+    fun diskTextSaysWhatIsUnknown() {
+        val gib = 1L shl 30
+        val root = DiskFile(DiskRole.ROOT, "diffdisk", "/l/colima/diffdisk", 2 * gib, 20 * gib, 20 * gib)
+        val data = DiskFile(DiskRole.DATA, "colima", "/l/_disks/colima/datadisk", null, 60 * gib, 60 * gib, listOf(DiskEvidence.CONFIG))
+        assertEquals("root disk diffdisk: 2.0 GiB on disk, 20.0 GiB capacity", DiskText.file(root, SizeUnits.BINARY))
+        assertEquals("data disk colima: unknown on disk, 60.0 GiB capacity", DiskText.file(data, SizeUnits.BINARY))
+        assertTrue(DiskText.file(root.copy(sharedWith = listOf("b")), SizeUnits.BINARY).endsWith(", shared with b"))
+
+        val vm = VmDisk("vm:colima/default", "default", VmSource.COLIMA, DiskLayout.SEPARATE_DATA, listOf(root, data))
+        assertEquals("root filesystem use not available", DiskText.guest(vm, SizeUnits.BINARY))
+        val seen = vm.copy(guestUsedBytes = gib, guestTotalBytes = 2 * gib, guestSampledAtMillis = 0)
+        assertEquals("root filesystem 1.0 GiB of 2.0 GiB used", DiskText.guest(seen, SizeUnits.BINARY))
+        assertTrue(DiskText.guest(seen.copy(guestStale = true), SizeUnits.BINARY).endsWith("(last seen 1970-01-01 00:00:00 UTC)"))
+    }
+
+    @Test
+    fun deleteTextFollowsTheDiskLayout() {
+        val gib = 1L shl 30
+        val root = DiskFile(DiskRole.ROOT, "diffdisk", "/l/colima/diffdisk", 2 * gib, 20 * gib, 20 * gib)
+        val data = DiskFile(DiskRole.DATA, "colima", "/l/_disks/colima/datadisk", 5 * gib, 60 * gib, 60 * gib)
+        val single = VmDisk("vm:colima/default", "default", VmSource.COLIMA, DiskLayout.SINGLE_DISK, listOf(root))
+        fun text(d: VmDisk) = DiskText.deleteEffects(d, SizeUnits.BINARY)
+
+        assertEquals("Host space to be freed: up to 2.0 GiB", text(single)[0])
+        assertTrue("its data are deleted" in text(single)[1])
+        val separate = text(single.copy(layout = DiskLayout.SEPARATE_DATA, files = listOf(root, data)))
+        assertEquals("Host space to be freed: up to 2.0 GiB", separate[0], "the kept data disk frees nothing")
+        assertTrue(separate.none { "its data are deleted" in it })
+        assertTrue(separate.any { "Data disk colima is kept: /l/_disks/colima/datadisk" in it })
+        val unknown = text(single.copy(layout = DiskLayout.UNKNOWN, files = emptyList(), problems = listOf("why")))
+        assertEquals("Host space to be freed: unknown", unknown[0])
+        assertTrue("Everything in it may be lost" in unknown[1])
+        assertEquals("why", unknown.last())
+    }
 }

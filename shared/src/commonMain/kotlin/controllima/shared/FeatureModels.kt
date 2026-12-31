@@ -338,18 +338,74 @@ data class SaveTemplateRequest(val name: String, val description: String = "", v
 
 // ---------- Disk ----------
 
+/** Where a VM keeps its data, read from the VM's own config and never guessed from a tool version. */
 @Serializable
-data class VmDisk(val target: String, val name: String, val allocatedBytes: Long, val apparentBytes: Long, val guestUsedBytes: Long? = null, val guestTotalBytes: Long? = null)
+enum class DiskLayout { SINGLE_DISK, SEPARATE_DATA, UNKNOWN }
+
+/** [BASE] is the image a VM starts from, [ROOT] its own writable disk (`diffdisk`), [DATA] a separate data disk. */
+@Serializable
+enum class DiskRole { BASE, ROOT, DATA }
+
+/** Why a data disk counts as a VM's own: its config lists the disk, or the disk is locked by the VM. */
+@Serializable
+enum class DiskEvidence { CONFIG, LOCK }
+
+/** One disk file. A null size is unknown, which is not the same as zero. */
+@Serializable
+data class DiskFile(
+    val role: DiskRole,
+    val name: String,
+    val path: String,
+    /** Blocks the host really uses for the file. */
+    val allocatedBytes: Long? = null,
+    /** Length of the file; more than [allocatedBytes] when the file is sparse. */
+    val apparentBytes: Long? = null,
+    /** Size of the disk the guest sees. */
+    val capacityBytes: Long? = null,
+    val evidence: List<DiskEvidence> = emptyList(),
+    /** Other VMs that use the very same file. [DiskReport.vmsAllocatedBytes] counts it once. */
+    val sharedWith: List<String> = emptyList(),
+)
+
+@Serializable
+data class VmDisk(
+    val target: String,
+    val name: String,
+    val source: VmSource,
+    val layout: DiskLayout,
+    val files: List<DiskFile> = emptyList(),
+    val allocatedBytes: Long? = null,
+    val apparentBytes: Long? = null,
+    val runtime: String? = null,
+    /** Lima version that created the VM. */
+    val limaVersion: String? = null,
+    /** Why the layout or the owner of a disk is not certain. */
+    val problems: List<String> = emptyList(),
+    /** Last known use of the guest's root filesystem; [guestStale] when the VM no longer reports it. */
+    val guestUsedBytes: Long? = null,
+    val guestTotalBytes: Long? = null,
+    val guestSampledAtMillis: Long? = null,
+    val guestStale: Boolean = false,
+    /** Why there are no container disk numbers for this Colima profile. */
+    val containerNote: String? = null,
+)
+
+/** A data disk no listed VM uses. A null [note] means that nothing at all claims it. */
+@Serializable
+data class DetachedDisk(val limaHome: String, val disk: DiskFile, val note: String? = null)
 
 @Serializable
 data class DockerDisk(val profile: String, val imagesBytes: Long, val containersBytes: Long, val volumesBytes: Long, val buildCacheBytes: Long, val reclaimableBytes: Long)
 
 @Serializable
 data class DiskReport(
-    val hostFreeBytes: Long,
-    val hostTotalBytes: Long,
+    val hostFreeBytes: Long?,
+    val hostTotalBytes: Long?,
     val vms: List<VmDisk>,
     val docker: List<DockerDisk>,
+    val detached: List<DetachedDisk> = emptyList(),
+    /** What all listed disk files use on the host, each file counted once. */
+    val vmsAllocatedBytes: Long? = null,
     val backupsBytes: Long = 0,
     val metricsBytes: Long = 0,
     val suggestions: List<CleanupSuggestion> = emptyList(),

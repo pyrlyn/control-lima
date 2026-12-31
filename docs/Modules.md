@@ -87,6 +87,7 @@ The HTTP API and every service behind it. JVM.
 | `BackupService` | `backup/` | config backups as `tar.gz`, restore, schedule |
 | `TemplateService` | `TemplateService.kt` | built-in and custom VM templates |
 | `DiskService` | `DiskService.kt` | disk usage and dry-run cleanup |
+| `DiskInventory` | `DiskInventory.kt` | which disk files belong to which VM, detached disks, sizes; reads files only |
 | `PortsService` | `PortsService.kt` | ports, forwards, IPs, conflicts |
 | `VmEditService` | `VmEditService.kt` | `lima.yaml` editing and snapshots |
 | `KubernetesService`, `PortForwardService` | `KubernetesService.kt`, `PortForwardService.kt` | clusters and port forwards |
@@ -118,7 +119,7 @@ the stats stream read from the guest. Depends on `shared` and `providers/process
 [ColimaProvider.kt](../providers/colima/src/main/kotlin/controllima/providers/colima/ColimaProvider.kt):
 `ColimaProvider` and `ColimaCliProvider` (list, status, start, stop, delete, profile discovery, the
 Docker socket path of a profile) and the `ColimaJson` parsers. Colima VMs are Lima instances named
-`colima` or `colima-<profile>`. Depends on `shared` and `providers/process`.
+`colima` or `colima-<profile>`. `ColimaHome` finds Colima's home the way Colima does. Depends on `shared` and `providers/process`.
 
 ## providers/docker
 

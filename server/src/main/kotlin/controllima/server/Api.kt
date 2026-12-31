@@ -307,6 +307,7 @@ class Api(internal val s: Services, private val static: StaticFiles = StaticFile
             val vm = vm()
             json(detail(vm), VmDetail.serializer())
         }
+        get("${ApiRoutes.VMS}/{source}/{name}/disks") { json(s.disk.vmDisk(vm()), controllima.shared.VmDisk.serializer()) }
         post("${ApiRoutes.VMS}/{source}/{name}/start", Role.OPERATOR) {
             val vm = vm()
             if (vm.status == VmStatus.RUNNING) conflict("${vm.name} is already running")
@@ -334,6 +335,7 @@ class Api(internal val s: Services, private val static: StaticFiles = StaticFile
             if (vm.name in protectedNames) conflict("${vm.name} is protected and can never be deleted")
             requireConfirm(decode(request, ConfirmRequest.serializer()).confirmName, vm.name)
             if (isUp(vm)) conflict("Stop ${vm.name} before deleting it")
+            s.disk.deleteBlocker(vm)?.let { conflict(it) }
             accepted(s.actions.launch("vm.delete", vm.ref.targetId, principal) { _ ->
                 val result = if (vm.source == VmSource.LIMA) lima(vm.ref).delete(vm.name) else s.backends.colima().delete(vm.name)
                 check(result.ok) { failure("delete", result) }

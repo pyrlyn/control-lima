@@ -44,6 +44,7 @@ class ControlLimaServer(
     overrides: Overrides = Overrides(),
     runner: CommandRunner = ProcessCommandRunner(),
     homeDir: String = System.getProperty("user.home"),
+    env: (String) -> String? = System::getenv,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val http = KtorHttpPoster()
@@ -59,7 +60,7 @@ class ControlLimaServer(
         val settings = SettingsStore(paths.configFile)
         val host = LocalHostProvider(runner)
         val secrets: SecretStore = if (host.isMac) KeychainSecretStore(runner) else FileSecretStore(paths.secrets)
-        val backends = LocalBackends(runner, host, { settings.current }, overrides, homeDir)
+        val backends = LocalBackends(runner, host, { settings.current }, overrides, homeDir, env)
         val audit = AuditLog(paths.auditLog)
         val access = AccessControl(config, TokenStore(paths.tokens), UserStore(paths.users), { settings.current.multiUser })
         val events = EventBus()
@@ -153,7 +154,7 @@ class ControlLimaServer(
 
     private fun alertInputs(): AlertInputs {
         val s = services
-        val homes = s.backends.limaProviders().map { it.home ?: System.getenv("LIMA_HOME") ?: "${System.getProperty("user.home")}/.lima" }.distinct()
+        val homes = s.backends.limaProviders().map { s.backends.limaHomeDir(it.home) }.distinct()
         val free = homes.mapNotNull { h -> runCatching { s.backends.host.diskSpace(h) }.getOrNull()?.let { "host:$h" to it.freeBytes } }.toMap()
         return AlertInputs(
             vms = s.inventory.snapshot.value.vms,

@@ -63,6 +63,8 @@ class HostProviderTest {
         assertEquals(FileSize(4096, 10_000), LocalHostProvider(runner, "Linux").fileSize(f.path))
         assertEquals(listOf("stat", "-c", "%b", f.path), runner.calls.single())
         assertNull(LocalHostProvider(runner, "Linux").fileSize("/nonexistent"))
+        val broken = ScriptedRunner(fallback = ScriptedRunner.timeout)
+        assertEquals(FileSize(null, 10_000), LocalHostProvider(broken, "Linux").fileSize(f.path), "an unknown size is not the file length")
         f.delete()
     }
 

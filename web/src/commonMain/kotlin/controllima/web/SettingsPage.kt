@@ -203,10 +203,7 @@ private fun MetricsDiskTab(m: AppModel, s: Settings, save: (Settings) -> Unit) {
             if (disk.error != null) Banner(disk.error, action = Strings.RETRY to disk.reload) else Skeleton(3)
             return@Section
         }
-        Labeled("Host free", "${Format.bytes(d.hostFreeBytes, m.units)} of ${Format.bytes(d.hostTotalBytes, m.units)}")
-        Labeled("Backups", Format.bytes(d.backupsBytes, m.units))
-        d.vms.forEach { v -> Labeled(v.name, "${Format.bytes(v.allocatedBytes, m.units)} on disk (max ${Format.bytes(v.apparentBytes, m.units)})") }
-        d.docker.forEach { k -> Labeled("Docker ${k.profile}", "images ${Format.bytes(k.imagesBytes, m.units)}, reclaimable ${Format.bytes(k.reclaimableBytes, m.units)}") }
+        DiskInventoryView(d, m.units)
     }
     disk.value?.suggestions?.takeIf { it.isNotEmpty() }?.let { suggestions ->
         Section("Cleanup suggestions") { suggestions.forEach { CleanupRow(m, it) { disk.reload() } } }

@@ -27,5 +27,13 @@ Edit settings (admin), add/remove protected names (admin, audited), create/revok
 ## API
 `GET/PUT /api/settings`, `GET/POST/DELETE /api/tokens`, `GET/POST/DELETE /api/users`, `GET /api/audit`, `GET /api/disk`, `GET /api/session`.
 
+## Disk section
+Rules and sources: [[disk-cleanup]].
+- **Per VM:** space used on the host, whether the data has its own disk, every disk file with its used size and capacity, and the VMs that share a file. Guest numbers of a VM that is not running show when they were last seen.
+- **Total:** all VM disk files, each counted once.
+- **Docker:** images, containers, volumes, build cache, and what can be reclaimed inside the VM. That is not host space: the disk file shrinks only after a trim.
+- **Disks no listed VM uses:** with the reason when that is not certain. ControlLima never deletes them.
+- An unknown number reads "unknown" or "—", never 0.
+
 ## Implementation
-`SettingsPage` in `web/.../SettingsPage.kt`, tabs General, Protected names, Metrics & disk, Access, Audit log, About. Removing a protected name needs the same typed confirmation as a delete. Disk cleanup runs a dry run, then a typed confirmation. Audit CSV export defuses spreadsheet formulas (`Format.csvCell`).
+`SettingsPage` in `web/.../SettingsPage.kt`, tabs General, Protected names, Metrics & disk, Access, Audit log, About. Removing a protected name needs the same typed confirmation as a delete. The disk inventory is `DiskInventoryView` in `web/.../DiskSection.kt`; its words come from `DiskText` in `shared/`. Disk cleanup runs a dry run, then a typed confirmation. Audit CSV export defuses spreadsheet formulas (`Format.csvCell`).

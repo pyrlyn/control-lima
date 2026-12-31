@@ -14,6 +14,7 @@ Shared dialog for delete, restore, prune and VM rename.
 
 ## Data shown
 What will happen (target, source, size to be freed, data lost), a text field "Type <name> to confirm", protected-name notice.
+For a VM the text follows its real disk layout: a separate data disk is named as kept, with its path; an unknown layout says that everything may be lost.
 
 ## Actions
 Confirm (enabled only when the typed text equals the name exactly), cancel (Esc).

@@ -9,7 +9,8 @@ class HostException(message: String) : RuntimeException(message)
 
 data class DiskSpace(val freeBytes: Long, val totalBytes: Long)
 
-data class FileSize(val allocatedBytes: Long, val apparentBytes: Long)
+/** [allocatedBytes] is null when `stat` gave no answer; the length of a sparse file would be a wrong guess. */
+data class FileSize(val allocatedBytes: Long?, val apparentBytes: Long)
 
 data class ProcessStats(val cpuPercent: Double, val rssBytes: Long)
 
@@ -61,7 +62,7 @@ class LocalHostProvider(
         // `stat` with an explicit format prints numbers only; BSD and GNU spell the format differently.
         val command = if (isMac) listOf("stat", "-f", "%b", path) else listOf("stat", "-c", "%b", path)
         val blocks = runner.run(command, 5.seconds).takeIf { it.ok }?.stdout?.trim()?.toLongOrNull()
-        return FileSize(allocatedBytes = blocks?.times(512) ?: file.length(), apparentBytes = file.length())
+        return FileSize(allocatedBytes = blocks?.times(512), apparentBytes = file.length())
     }
 
     override fun processStats(pid: Long): ProcessStats? {
