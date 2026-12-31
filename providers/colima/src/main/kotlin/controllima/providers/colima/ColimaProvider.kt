@@ -86,11 +86,12 @@ class ColimaCliProvider(
 
     /**
      * Colima has no JSON form of its version, so this accepts exactly the one line `colima version X` and
-     * nothing else. `--version` is used because the `version` command also calls into a running VM.
+     * nothing else. X is a word such as `HEAD-1a2b3c4` in a development build. `--version` is used because
+     * the `version` command also calls into a running VM.
      */
     override fun version(): String? {
         val result = runCatching { runner.run(cmd("--version"), timeout) }.getOrNull()?.takeIf { it.ok } ?: return null
-        return Regex("colima version v?([0-9][0-9A-Za-z.+-]*)").matchEntire(result.stdout.trim())?.groupValues?.get(1)
+        return Regex("colima version (?:v(?=[0-9]))?([0-9A-Za-z][0-9A-Za-z.+-]*)").matchEntire(result.stdout.trim())?.groupValues?.get(1)
     }
 
     override fun status(profile: String): ColimaStatus? {
