@@ -38,6 +38,7 @@ class ApiClient(private val transport: HttpTransport, var token: String) {
     suspend fun startVm(ref: VmRef): ActionAccepted = send("POST", ApiRoutes.vmAction(ref, "start"), null)
     suspend fun stopVm(ref: VmRef, force: Boolean = false): ActionAccepted =
         send("POST", ApiRoutes.vmAction(ref, "stop") + forceQuery(ref, force), null)
+    suspend fun vmDisks(ref: VmRef): VmDisk = get(ApiRoutes.vmAction(ref, "disks"))
     suspend fun deleteVm(ref: VmRef, confirmName: String): ActionAccepted =
         send("DELETE", ApiRoutes.vm(ref), encode(ConfirmRequest.serializer(), ConfirmRequest(confirmName)))
     suspend fun renameVm(ref: VmRef, newName: String, confirmName: String): Vm =

@@ -64,7 +64,7 @@ class BackupService(
         }
         for (provider in backends.limaProviders()) {
             val home = provider.home
-            val homeDir = File(home ?: System.getenv("LIMA_HOME") ?: "${System.getProperty("user.home")}/.lima")
+            val homeDir = File(backends.limaHomeDir(home))
             for (name in listOf("override.yaml", "default.yaml")) {
                 out += ConfigSource(limaConfigTarget(home), "lima/${homeKey(home)}/_config/$name", File(homeDir, "_config/$name"))
             }

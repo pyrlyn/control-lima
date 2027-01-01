@@ -24,6 +24,9 @@ data class ColimaStatus(val dockerSocket: String?, val kubernetes: Boolean, val 
 interface ColimaProvider {
     fun list(): List<Vm>
 
+    /** Version of the installed `colima`, or null when it is missing, silent or answers in an unknown form. */
+    fun version(): String? = null
+
     /** Path of the Docker socket of [profile], if Colima exposes one. */
     fun dockerSocket(profile: String): String
 
@@ -33,10 +36,13 @@ interface ColimaProvider {
     fun stop(profile: String, force: Boolean = false, onLine: (String) -> Unit = {}): CommandResult = unsupported()
     fun delete(profile: String): CommandResult = unsupported()
 
-    /** Profiles found under `~/.colima`, including stopped ones. */
+    /** The Lima home Colima keeps its VMs and data disks in. */
+    fun limaHome(): String? = null
+
+    /** Profiles found in Colima's home, including stopped ones. */
     fun discoverProfiles(): List<String> = emptyList()
 
-    /** Colima VMs are Lima instances in `~/.colima/_lima`; this is the instance name and its ssh.config. */
+    /** Colima VMs are Lima instances in [limaHome]; this is the instance name and its ssh.config. */
     fun limaInstance(profile: String): String = if (profile == "default") "colima" else "colima-$profile"
     fun sshConfigFile(profile: String): String? = null
     fun instanceDir(profile: String): String? = null
@@ -53,8 +59,9 @@ class ColimaCliProvider(
     private val extraArgs: List<String> = emptyList(),
     private val protectedNames: () -> Set<String> = { ProtectedNames.defaults },
     private val timeout: Duration = 10.seconds,
+    private val env: (String) -> String? = { null },
 ) : ColimaProvider {
-    private val colimaDir get() = File(home, ".colima")
+    private val colimaDir get() = ColimaHome.resolve(home, env)
 
     private fun cmd(vararg args: String) = listOf(colima) + extraArgs + args.toList()
 
@@ -76,10 +83,20 @@ class ColimaCliProvider(
         }
     }
 
-    override fun dockerSocket(profile: String): String = "$home/.colima/${profileName(profile)}/docker.sock"
+    override fun dockerSocket(profile: String): String = File(colimaDir, "${profileName(profile)}/docker.sock").path
 
     override fun probe(profile: String, timeout: Duration): Boolean =
         runner.run(cmd("ssh", "--profile", profileName(profile), "--", "true"), timeout).ok
+
+    /**
+     * Colima has no JSON form of its version, so this accepts exactly the one line `colima version X` and
+     * nothing else. X is a word such as `HEAD-1a2b3c4` in a development build. `--version` is used because
+     * the `version` command also calls into a running VM.
+     */
+    override fun version(): String? {
+        val result = runCatching { runner.run(cmd("--version"), timeout) }.getOrNull()?.takeIf { it.ok } ?: return null
+        return Regex("colima version (?:v(?=[0-9]))?([0-9A-Za-z][0-9A-Za-z.+-]*)").matchEntire(result.stdout.trim())?.groupValues?.get(1)
+    }
 
     override fun status(profile: String): ColimaStatus? {
         val result = runner.run(cmd("status", "--profile", profileName(profile), "--json"), timeout)
@@ -103,14 +120,27 @@ class ColimaCliProvider(
             .map { it.name }
             .sorted()
 
-    override fun sshConfigFile(profile: String): String? =
-        File(colimaDir, "_lima/${limaInstance(profile)}/ssh.config").takeIf { it.exists() }?.path
+    override fun limaHome(): String = env("LIMA_HOME")?.takeIf { it.isNotEmpty() } ?: File(colimaDir, "_lima").path
 
-    override fun instanceDir(profile: String): String? = File(colimaDir, "_lima/${limaInstance(profile)}").takeIf { it.isDirectory }?.path
+    override fun sshConfigFile(profile: String): String? =
+        File(limaHome(), "${limaInstance(profile)}/ssh.config").takeIf { it.exists() }?.path
+
+    override fun instanceDir(profile: String): String? = File(limaHome(), limaInstance(profile)).takeIf { it.isDirectory }?.path
 
     override fun configFile(profile: String): String = File(colimaDir, "${profileName(profile)}/colima.yaml").path
 
     override fun daemonLog(profile: String): String = File(colimaDir, "${profileName(profile)}/daemon/daemon.log").path
+}
+
+/** Finds Colima's home the way Colima does (`config/files.go`), so custom homes work without a setting. */
+object ColimaHome {
+    fun resolve(home: String, env: (String) -> String?): File {
+        env("COLIMA_HOME")?.takeIf { it.isNotEmpty() }?.let(::File)?.takeIf { it.exists() }?.let { return it }
+        val default = File(home, ".colima")
+        if (default.exists()) return default
+        env("XDG_CONFIG_HOME")?.takeIf { it.isNotEmpty() }?.let { return File(it, "colima") }
+        return File(home, ".config/colima").takeIf { it.exists() } ?: default
+    }
 }
 
 /** Parsers for `colima list --json` (one JSON object per line) and `colima status --json`. */

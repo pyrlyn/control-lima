@@ -10,14 +10,15 @@ import controllima.shared.CleanupSuggestion
 import controllima.shared.DiskReport
 import controllima.shared.DockerDisk
 import controllima.shared.Targets
+import controllima.shared.Vm
 import controllima.shared.VmDisk
+import controllima.shared.VmSource
 import controllima.shared.VmStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -31,36 +32,56 @@ class DiskService(
     private val metrics: MetricsStore,
     private val backups: BackupService,
 ) {
+    private val disks = DiskInventory(backends.host, stats::latest)
+
     suspend fun report(): DiskReport = withContext(Dispatchers.IO) {
-        val vms = inventory.snapshot.value.vms
-        val homeDir = limaHomeDir()
-        val space = runCatching { backends.host.diskSpace(homeDir) }.getOrNull()
-        val vmDisks = vms.mapNotNull { vm ->
-            val dir = vm.dir?.let(::File) ?: return@mapNotNull null
-            val files = DISK_FILES.map { File(dir, it) }.filter { it.isFile }
-            if (files.isEmpty()) return@mapNotNull null
-            val sizes = files.mapNotNull { backends.host.fileSize(it.path) }
-            val sample = stats.latest(vm.ref.targetId)
-            VmDisk(vm.ref.targetId, vm.name, sizes.sumOf { it.allocatedBytes }, sizes.sumOf { it.apparentBytes }, sample?.diskUsedBytes, sample?.diskTotalBytes)
-        }
+        val space = runCatching { backends.host.diskSpace(limaHomes().first()) }.getOrNull()
+        val found = readDisks()
         val docker = coroutineScope {
             backends.colimaProfiles().map { profile ->
                 async { runCatching { backends.docker(profile)?.systemDf(profile) }.getOrNull() }
             }.awaitAll().filterNotNull()
         }
         DiskReport(
-            hostFreeBytes = space?.freeBytes ?: 0,
-            hostTotalBytes = space?.totalBytes ?: 0,
-            vms = vmDisks,
+            hostFreeBytes = space?.freeBytes,
+            hostTotalBytes = space?.totalBytes,
+            vms = found.vms.map { it.copy(containerNote = containerNote(it, docker)) },
             docker = docker,
+            detached = found.detached,
+            vmsAllocatedBytes = found.allocatedBytes,
             backupsBytes = backups.sizeBytes(),
             metricsBytes = metrics.sizeBytes(),
             suggestions = suggestions(docker),
         )
     }
 
-    private fun limaHomeDir(): String =
-        backends.limaProviders().firstOrNull()?.home ?: System.getenv("LIMA_HOME") ?: "${System.getProperty("user.home")}/.lima"
+    /** The disks of one VM, without the Docker calls of [report]. */
+    suspend fun vmDisk(vm: Vm): VmDisk = withContext(Dispatchers.IO) {
+        readDisks().vms.firstOrNull { it.target == vm.ref.targetId } ?: notFound("No VM ${vm.name}")
+    }
+
+    /**
+     * Why [vm] must not be deleted from here, or null. `colima delete` keeps a separate data disk and removes
+     * everything else, so what is lost depends on the layout. `limactl delete` never touches data disks.
+     */
+    suspend fun deleteBlocker(vm: Vm): String? {
+        if (vm.source != VmSource.COLIMA) return null
+        val problems = vmDisk(vm).problems.ifEmpty { return null }
+        return "Not deleted, because it is not certain which data would be lost: ${problems.joinToString("; ")}. Use colima delete yourself if you are sure."
+    }
+
+    /** Each configured Lima home, the default one first, and the one Colima uses. */
+    private fun limaHomes(): List<String> =
+        (backends.limaProviders().map { backends.limaHomeDir(it.home) } + listOfNotNull(backends.colima().limaHome())).distinct()
+
+    private fun readDisks() = disks.read(inventory.snapshot.value.vms, limaHomes())
+
+    private fun containerNote(disk: VmDisk, docker: List<DockerDisk>): String? {
+        if (disk.source != VmSource.COLIMA || docker.any { it.profile == disk.name }) return null
+        val runtime = disk.runtime ?: return "Container disk use is not available: the runtime is unknown"
+        return if (runtime.substringBefore('+') == "docker") "Container disk use is not available: Docker does not answer"
+        else "Container disk use is not available for $runtime"
+    }
 
     private fun suggestions(docker: List<DockerDisk>): List<CleanupSuggestion> {
         val out = mutableListOf<CleanupSuggestion>()
@@ -154,7 +175,5 @@ class DiskService(
         const val PRUNE = "prune"
         const val DELETE = "delete"
         const val KEEP_BACKUPS = 5
-        /** Lima 1.x keeps `basedisk` + `diffdisk`; 2.x may name the main disk `disk`. */
-        val DISK_FILES = listOf("basedisk", "diffdisk", "disk")
     }
 }

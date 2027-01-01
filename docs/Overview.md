@@ -38,8 +38,8 @@ three phases of the [[docs/plan/README|product plan]]:
 
 Planned, not built:
 
-- Version-aware disk accounting and cleanup: every item in [[disk-cleanup]] is still open. The
-  existing `DiskService` covers disk usage and dry-run cleanup suggestions only.
+- Version-aware disk cleanup: removing a VM while keeping its data disk, and measuring what a cleanup
+  really gave back to the host (DL-03 in [[disk-cleanup]]). The inventory of DL-01 and DL-02 is built.
 - A single native binary and a signed desktop package. [[packaging-updates]] records the evaluation
   and the decision to stay on the JVM distribution.
 
@@ -54,7 +54,8 @@ The UI is English only ([[i18n-accessibility]]).
 - Every external call has a timeout. A VM that the CLI reports as running but that does not answer a
   probe is shown as `UNRESPONSIVE`.
 - Tools are read through machine formats (`--json`, the Docker Engine API, the Kubernetes API), never
-  through human-readable tables.
+  through human-readable tables. The one exception is the single line of `colima --version`: Colima has
+  no JSON form of its version, and any other answer counts as unknown.
 
 See [[security]] and [[auth]] for the reasoning, and [[docs/Architecture|Architecture]] for where
 each rule lives in the code.

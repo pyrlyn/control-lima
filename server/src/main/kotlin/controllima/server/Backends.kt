@@ -39,6 +39,9 @@ interface Backends {
 
     fun lima(home: String?): LimaProvider? = limaProviders().firstOrNull { it.home == home }
 
+    /** Folder of a Lima home; null stands for the default one, as in [LimaProvider.home]. */
+    fun limaHomeDir(home: String?): String = home ?: "${System.getProperty("user.home")}/.lima"
+
     /** The Lima instance behind [vm]; Colima names its instances `colima[-<profile>]`. */
     fun limaInstance(vm: Vm): String = if (vm.source == VmSource.COLIMA) colima().limaInstance(vm.name) else vm.name
 }
@@ -49,6 +52,7 @@ class LocalBackends(
     private val settings: () -> Settings,
     private val overrides: Overrides,
     private val homeDir: String = System.getProperty("user.home"),
+    private val env: (String) -> String? = System::getenv,
 ) : Backends {
     override val guest = GuestShell(runner)
     private val dockerCache = ConcurrentHashMap<String, DockerProvider>()
@@ -64,15 +68,16 @@ class LocalBackends(
         val protectedNames = { settings().protectedNames.toSet() }
         val limaArgs = s.limaArgs + overrides.passthrough
         val defaultHome = overrides.limaHome
-        val envHome = System.getenv("LIMA_HOME")
-        val defaultPath = defaultHome ?: envHome ?: "$homeDir/.lima"
+        val defaultPath = limaHomeDir(defaultHome)
         val extraHomes = s.limaHomes.filter { File(it).canonicalPath != File(defaultPath).canonicalPath }.distinct()
         val lima = (listOf(defaultHome) + extraHomes).map { home ->
             LimactlProvider(runner, s.limactlPath, home, limaArgs, protectedNames)
         }
-        val colima = ColimaCliProvider(runner, s.colimaPath, homeDir, s.colimaArgs + overrides.passthrough, protectedNames)
+        val colima = ColimaCliProvider(runner, s.colimaPath, homeDir, s.colimaArgs + overrides.passthrough, protectedNames, env = env)
         return Built(lima, colima).also { built = s to it }
     }
+
+    override fun limaHomeDir(home: String?): String = home ?: env("LIMA_HOME")?.takeIf { it.isNotEmpty() } ?: "$homeDir/.lima"
 
     override fun limaProviders() = built().lima
     override fun colima() = built().colima

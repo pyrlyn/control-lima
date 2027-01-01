@@ -30,6 +30,7 @@ import controllima.shared.AlertState
 import controllima.shared.ApiException
 import controllima.shared.Confirm
 import controllima.shared.CreateBackupRequest
+import controllima.shared.DiskText
 import controllima.shared.EventType
 import controllima.shared.Format
 import controllima.shared.Metric
@@ -110,7 +111,9 @@ fun OverviewPage(m: AppModel) {
         if (d == null) {
             if (disk.error != null) Text(disk.error, color = MaterialTheme.colorScheme.error) else Skeleton(2)
         } else {
-            val usedPercent = if (d.hostTotalBytes > 0) 100.0 * (d.hostTotalBytes - d.hostFreeBytes) / d.hostTotalBytes else null
+            val free = d.hostFreeBytes
+            val total = d.hostTotalBytes?.takeIf { it > 0 }
+            val usedPercent = if (free != null && total != null) 100.0 * (total - free) / total else null
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Free disk on the Lima home volume: ${Format.bytes(d.hostFreeBytes, m.units)} of ${Format.bytes(d.hostTotalBytes, m.units)}", Modifier.padding(end = 12.dp))
                 MiniBar(usedPercent)
@@ -296,6 +299,24 @@ private const val REMOTE_REFRESH_MILLIS = 30_000L
 fun isProtected(m: AppModel, vm: Vm) = vm.protected || !Confirm.canDelete(vm.name, m.protectedNames)
 
 /** Buttons for one VM with their dialogs; used by the list and the detail page. */
+/** Says what a delete removes and what it keeps, from the VM's own disk layout. */
+@Composable
+private fun DeleteVmDialog(m: AppModel, vm: Vm, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+    val disks = load(vm.ref) { m.api.vmDisks(vm.ref) }
+    ConfirmDialog(
+        title = "Delete VM ${vm.name}?",
+        name = vm.name,
+        details = listOf("Source: ${vm.source.slug}" + (vm.home?.let { ", home $it" } ?: "")) +
+            (disks.value?.let { DiskText.deleteEffects(it, m.units) } ?: listOf(disks.error?.let { "The disk layout could not be read: $it" } ?: "Reading the disk layout…")),
+        isProtected = isProtected(m, vm),
+        warning = if (vm.status == VmStatus.UNRESPONSIVE) Strings.UNRESPONSIVE_DELETE else if (vm.status == VmStatus.RUNNING) "Stop the VM first; a running VM cannot be deleted." else null,
+        onDismiss = onDismiss,
+    ) { typed ->
+        val id = m.api.deleteVm(vm.ref, typed).actionId
+        m.track("Delete ${vm.name}", id) { onDeleted() }
+    }
+}
+
 @Composable
 fun VmActions(m: AppModel, vm: Vm, compact: Boolean, onDeleted: () -> Unit = {}) {
     var dialog by remember { mutableStateOf<String?>(null) }
@@ -319,21 +340,7 @@ fun VmActions(m: AppModel, vm: Vm, compact: Boolean, onDeleted: () -> Unit = {})
         }
     }
     when (dialog) {
-        "delete" -> ConfirmDialog(
-            title = "Delete VM ${vm.name}?",
-            name = vm.name,
-            details = listOf(
-                "Source: ${vm.source.slug}" + (vm.home?.let { ", home $it" } ?: ""),
-                "Disk to be freed: up to ${Format.bytes(vm.diskBytes, m.units)}",
-                "The VM, its disk and its data are deleted and cannot be restored except from a backup.",
-            ),
-            isProtected = isProtected(m, vm),
-            warning = if (unresponsive) Strings.UNRESPONSIVE_DELETE else if (vm.status == VmStatus.RUNNING) "Stop the VM first; a running VM cannot be deleted." else null,
-            onDismiss = { dialog = null },
-        ) { typed ->
-            val id = m.api.deleteVm(vm.ref, typed).actionId
-            m.track("Delete ${vm.name}", id) { onDeleted() }
-        }
+        "delete" -> DeleteVmDialog(m, vm, onDismiss = { dialog = null }, onDeleted = onDeleted)
         "force" -> ConfirmDialog(
             title = "Force stop ${vm.name}?",
             name = vm.name,

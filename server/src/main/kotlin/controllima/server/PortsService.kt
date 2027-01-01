@@ -76,7 +76,7 @@ class PortsService(
                 .map { it.copy(details = listOfNotNull("profile $profile", it.details).joinToString(", ")) }
         }
         val lima = backends.limaProviders().flatMap { provider ->
-            val home = provider.home ?: System.getenv("LIMA_HOME") ?: "${System.getProperty("user.home")}/.lima"
+            val home = backends.limaHomeDir(provider.home)
             limaNetworks(File(home, "_config/networks.yaml"))
         }
         return lima + docker

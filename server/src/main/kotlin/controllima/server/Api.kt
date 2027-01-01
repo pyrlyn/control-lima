@@ -307,6 +307,7 @@ class Api(internal val s: Services, private val static: StaticFiles = StaticFile
             val vm = vm()
             json(detail(vm), VmDetail.serializer())
         }
+        get("${ApiRoutes.VMS}/{source}/{name}/disks") { json(s.disk.vmDisk(vm()), controllima.shared.VmDisk.serializer()) }
         post("${ApiRoutes.VMS}/{source}/{name}/start", Role.OPERATOR) {
             val vm = vm()
             if (vm.status == VmStatus.RUNNING) conflict("${vm.name} is already running")
@@ -334,6 +335,7 @@ class Api(internal val s: Services, private val static: StaticFiles = StaticFile
             if (vm.name in protectedNames) conflict("${vm.name} is protected and can never be deleted")
             requireConfirm(decode(request, ConfirmRequest.serializer()).confirmName, vm.name)
             if (isUp(vm)) conflict("Stop ${vm.name} before deleting it")
+            s.disk.deleteBlocker(vm)?.let { conflict(it) }
             accepted(s.actions.launch("vm.delete", vm.ref.targetId, principal) { _ ->
                 val result = if (vm.source == VmSource.LIMA) lima(vm.ref).delete(vm.name) else s.backends.colima().delete(vm.name)
                 check(result.ok) { failure("delete", result) }
@@ -786,6 +788,7 @@ class AboutService(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     @Volatile private var lima: Pair<Long, String?>? = null
+    @Volatile private var colima: Pair<Long, String?>? = null
     @Volatile private var latest: Pair<Long, String?>? = null
 
     fun limaVersion(): String? {
@@ -795,11 +798,18 @@ class AboutService(
         return v
     }
 
+    fun colimaVersion(): String? {
+        colima?.takeIf { clock() - it.first < 600_000 }?.let { return it.second }
+        val v = runCatching { backends.colima().version() }.getOrNull()
+        colima = clock() to v
+        return v
+    }
+
     fun info(): controllima.shared.AboutInfo {
         val warnings = buildList {
             if (limaVersion() == null) add("limactl was not found or did not answer; Lima VMs are not shown")
         }
-        return controllima.shared.AboutInfo(config.version, paths.dataDir.path, paths.configFile.path, limaVersion(), null, warnings, latest?.second)
+        return controllima.shared.AboutInfo(config.version, paths.dataDir.path, paths.configFile.path, limaVersion(), colimaVersion(), warnings, latest?.second)
     }
 
     /** Once a day, only when the user turned it on; sends nothing but the request itself. */

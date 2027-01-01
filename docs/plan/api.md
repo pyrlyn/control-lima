@@ -64,7 +64,8 @@ All endpoints are on `127.0.0.1:<port>`. JSON bodies use the models in `shared`.
 | GET | `/api/backups/{id}/download` | A | v1 | tar.gz |
 | GET/POST/PUT/DELETE | `/api/templates[/{id}]` | V/A | v1 | templates |
 | POST | `/api/templates/{id}/create-vm` | O | v1 | `{name, overrides}`; returns preview first (`?dryRun=true`) |
-| GET | `/api/disk` | V | v1 | disk usage per VM, images, build cache |
+| GET | `/api/disk` | V | v1 | disk files, layout and usage per VM, detached disks, Docker disk usage, cleanup suggestions |
+| GET | `/api/vms/{source}/{name}/disks` | V | v1 | the disks of one VM, for the delete dialog |
 | GET/PUT | `/api/settings` | V/A | v1 | settings |
 | GET/POST/DELETE | `/api/tokens[/{id}]` | A | v1 | named tokens with roles |
 | GET/POST/DELETE | `/api/users[/{id}]` | A | v1 | optional multi-user |

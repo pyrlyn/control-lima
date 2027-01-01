@@ -1,5 +1,6 @@
 package controllima.providers.colima
 
+import controllima.providers.process.CommandResult
 import controllima.providers.process.ScriptedRunner
 import controllima.shared.VmSource
 import controllima.shared.VmStatus
@@ -34,6 +35,19 @@ class ColimaProviderTest {
     @Test
     fun failureBecomesException() {
         assertFailsWith<ColimaException> { ColimaCliProvider(ScriptedRunner(fallback = ScriptedRunner.fail())).list() }
+    }
+
+    @Test
+    fun versionAcceptsOnlyTheVersionLine() {
+        fun version(result: CommandResult) = ColimaCliProvider(ScriptedRunner(listOf("colima --version" to result))).version()
+        assertEquals("0.9.1", version(ScriptedRunner.ok("colima version 0.9.1\n")))
+        assertEquals("0.8.0", version(ScriptedRunner.ok("colima version v0.8.0\n")))
+        assertEquals("HEAD-1a2b3c4", version(ScriptedRunner.ok("colima version HEAD-1a2b3c4\n")))
+        assertEquals(null, version(ScriptedRunner.ok("colima version \n")))
+        assertEquals(null, version(ScriptedRunner.ok("colima version not known\n")))
+        assertEquals(null, version(ScriptedRunner.ok("colima version 0.9.1\ngit commit: abc\n")))
+        assertEquals(null, version(ScriptedRunner.fail("no such command")))
+        assertEquals(null, version(ScriptedRunner.timeout))
     }
 
     @Test
@@ -72,6 +86,32 @@ class ColimaProviderTest {
         assertEquals("colima", colima.limaInstance("default"))
         assertTrue(colima.sshConfigFile("work")!!.endsWith("_lima/colima-work/ssh.config"))
         assertEquals(null, colima.sshConfigFile("default"))
+        home.deleteRecursively()
+    }
+
+    @Test
+    fun findsColimaHomeLikeColimaDoes() {
+        val home = Files.createTempDirectory("colima-home").toFile()
+        fun provider(vararg env: Pair<String, String>) = ColimaCliProvider(ScriptedRunner(), home = home.path, env = mapOf(*env)::get)
+        val custom = home.resolve("custom").path
+        val xdg = home.resolve("xdg").path
+
+        assertEquals("${home.path}/.colima/_lima", provider().limaHome(), "macOS default when nothing exists yet")
+        assertEquals("$xdg/colima/_lima", provider("XDG_CONFIG_HOME" to xdg).limaHome())
+        assertEquals("${home.path}/.colima/_lima", provider("COLIMA_HOME" to custom).limaHome(), "a missing COLIMA_HOME is ignored")
+        home.resolve(".config/colima").mkdirs()
+        assertEquals("${home.path}/.config/colima/_lima", provider().limaHome())
+        home.resolve(".colima").mkdirs()
+        assertEquals("${home.path}/.colima/_lima", provider("XDG_CONFIG_HOME" to xdg).limaHome(), "~/.colima wins over XDG")
+
+        home.resolve("custom/work").mkdirs()
+        home.resolve("custom/work/colima.yaml").writeText("cpu: 2\n")
+        home.resolve("custom/_lima/colima-work").mkdirs()
+        val colima = provider("COLIMA_HOME" to custom)
+        assertEquals(listOf("work"), colima.discoverProfiles())
+        assertEquals("$custom/work/docker.sock", colima.dockerSocket("work"))
+        assertEquals("$custom/_lima/colima-work", colima.instanceDir("work"))
+        assertEquals("/elsewhere", provider("COLIMA_HOME" to custom, "LIMA_HOME" to "/elsewhere").limaHome())
         home.deleteRecursively()
     }
 }
