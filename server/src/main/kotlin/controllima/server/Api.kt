@@ -29,6 +29,8 @@ import controllima.shared.ActionAccepted
 import controllima.shared.AlertRule
 import controllima.shared.ApiError
 import controllima.shared.RemoteHostStatus
+import controllima.shared.RemovalPreview
+import controllima.shared.RemoveVmRequest
 import controllima.shared.ApiJson
 import controllima.shared.ApiRoutes
 import controllima.shared.CleanupRequest
@@ -102,6 +104,7 @@ class Services(
     val backups: BackupService,
     val templates: TemplateService,
     val disk: DiskService,
+    val removal: VmRemoval,
     val about: AboutService,
     val vmEdit: VmEditService,
     val kube: KubernetesService,
@@ -309,6 +312,7 @@ class Api(internal val s: Services, private val static: StaticFiles = StaticFile
             json(detail(vm), VmDetail.serializer())
         }
         get("${ApiRoutes.VMS}/{source}/{name}/disks") { json(s.disk.vmDisk(vm()), controllima.shared.VmDisk.serializer()) }
+        get("${ApiRoutes.VMS}/{source}/{name}/removal") { json(s.removal.preview(vm()), RemovalPreview.serializer()) }
         post("${ApiRoutes.VMS}/{source}/{name}/start", Role.OPERATOR) {
             val vm = vm()
             if (vm.status == VmStatus.RUNNING) conflict("${vm.name} is already running")
@@ -334,15 +338,19 @@ class Api(internal val s: Services, private val static: StaticFiles = StaticFile
         delete("${ApiRoutes.VMS}/{source}/{name}", Role.ADMIN) {
             val vm = vm()
             if (vm.name in protectedNames) conflict("${vm.name} is protected and can never be deleted")
-            requireConfirm(decode(request, ConfirmRequest.serializer()).confirmName, vm.name)
-            if (isUp(vm)) conflict("Stop ${vm.name} before deleting it")
-            s.disk.deleteBlocker(vm)?.let { conflict(it) }
-            accepted(s.actions.launch("vm.delete", vm.ref.targetId, principal) { _ ->
-                val result = if (vm.source == VmSource.LIMA) lima(vm.ref).delete(vm.name) else s.backends.colima().delete(vm.name)
-                check(result.ok) { failure("delete", result) }
-                s.inventory.refresh()
-                "${vm.name} deleted"
-            })
+            val body = decode(request, RemoveVmRequest.serializer())
+            val mode = body.mode ?: badRequest("Say what to delete: mode KEEP_DATA or EVERYTHING, with the plan from GET ${request.path}/removal")
+            val approved = body.plan ?: badRequest("Look at GET ${request.path}/removal first and send the id of its plan")
+            val plan = s.removal.preview(vm).plans.first { it.mode == mode }
+            requireConfirm(body.confirmName, plan.confirm)
+            fun allowed(current: Vm) {
+                if (current.name in protectedNames) conflict("${current.name} is protected and can never be deleted")
+                if (isUp(current)) conflict("Stop ${current.name} before deleting it")
+            }
+            allowed(vm)
+            s.removal.requireCurrent(plan, approved)
+            val params = mapOf("mode" to mode.name, "deletes" to plan.deletes.joinToString { it.path }, "keeps" to plan.keeps.joinToString { it.path })
+            accepted(s.actions.launch("vm.delete", vm.ref.targetId, principal, params) { _ -> s.removal.run(vm.ref, mode, approved, ::allowed) })
         }
         post("${ApiRoutes.VMS}/{source}/{name}/rename", Role.ADMIN) {
             val vm = vm()

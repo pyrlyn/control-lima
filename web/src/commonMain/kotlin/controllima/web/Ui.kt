@@ -500,6 +500,7 @@ fun ConfirmDialog(
     confirmLabel: String = Strings.DELETE,
     isProtected: Boolean = false,
     warning: String? = null,
+    extra: @Composable () -> Unit = {},
     onDismiss: () -> Unit,
     onConfirm: suspend (typed: String) -> Unit,
 ) {
@@ -515,10 +516,11 @@ fun ConfirmDialog(
         text = {
             Column {
                 details.forEach { Text("• $it", Modifier.padding(bottom = 4.dp)) }
+                extra()
                 if (warning != null) Banner(warning, BannerKind.WARNING)
                 if (isProtected) {
-                    Banner("“$name” is protected. ${Strings.PROTECTED_HINT}", BannerKind.ERROR)
-                } else {
+                    Banner("${if (name.isEmpty()) "This" else "“$name”"} is protected. ${Strings.PROTECTED_HINT}", BannerKind.ERROR)
+                } else if (name.isNotEmpty()) {
                     Text(Strings.format(Strings.TYPE_TO_CONFIRM, "“$name”"), Modifier.padding(top = 8.dp, bottom = 4.dp))
                     OutlinedTextField(typed, { typed = it; error = null }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 }

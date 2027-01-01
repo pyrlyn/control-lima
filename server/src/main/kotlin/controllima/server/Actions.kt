@@ -70,6 +70,7 @@ class ActionManager(
                     state = if (result.isSuccess) ActionState.SUCCEEDED else ActionState.FAILED,
                     finishedMillis = finished,
                     error = result.exceptionOrNull()?.let { it.message ?: it::class.simpleName },
+                    result = result.getOrNull(),
                 )
             }
             running.remove(target, id)

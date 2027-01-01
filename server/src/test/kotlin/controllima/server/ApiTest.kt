@@ -9,6 +9,7 @@ import controllima.server.security.Principal
 import controllima.shared.ApiJson
 import controllima.shared.ApiRoutes
 import controllima.shared.CreatedToken
+import controllima.shared.RemovalPreview
 import controllima.shared.RestoreRequest
 import controllima.shared.Role
 import controllima.shared.Session
@@ -191,8 +192,15 @@ class ApiTest {
 
     @Test
     fun `delete needs the typed name and a stopped vm`() {
-        assertEquals(400, call("DELETE", "${ApiRoutes.VMS}/lima/tc-dev-1", """{"confirmName":"tc-dev"}""").status)
-        val r = call("DELETE", "${ApiRoutes.VMS}/lima/tc-dev-1", """{"confirmName":"tc-dev-1"}""")
+        val path = "${ApiRoutes.VMS}/lima/tc-dev-1"
+        val preview = ApiJson.decodeFromString(RemovalPreview.serializer(), call("GET", "$path/removal").body)
+        val plan = preview.plans.single { it.blocker == null }
+        fun body(name: String) = """{"confirmName":"$name","mode":"${plan.mode}","plan":"${plan.id}"}"""
+        assertEquals(400, call("DELETE", path, """{"confirmName":"tc-dev-1"}""").status, "no mode and no plan")
+        assertEquals(400, call("DELETE", path, body("tc-dev")).status)
+        assertEquals(400, call("DELETE", path, body("tc-dev-1")).status, "the name alone does not confirm the loss of the data")
+        assertTrue(runner.calls.none { "delete" in it })
+        val r = call("DELETE", path, body(plan.confirm))
         assertEquals(202, r.status, r.body)
         assertTrue("actionId" in r.body)
     }

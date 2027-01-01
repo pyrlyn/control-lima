@@ -34,7 +34,9 @@ interface ColimaProvider {
     fun status(profile: String): ColimaStatus? = null
     fun start(profile: String, onLine: (String) -> Unit = {}): CommandResult = unsupported()
     fun stop(profile: String, force: Boolean = false, onLine: (String) -> Unit = {}): CommandResult = unsupported()
-    fun delete(profile: String): CommandResult = unsupported()
+
+    /** Keeps the separate data disk, when the profile has one, unless [withData] asks to delete it too. */
+    fun delete(profile: String, withData: Boolean = false): CommandResult = unsupported()
 
     /** The Lima home Colima keeps its VMs and data disks in. */
     fun limaHome(): String? = null
@@ -47,6 +49,9 @@ interface ColimaProvider {
     fun sshConfigFile(profile: String): String? = null
     fun instanceDir(profile: String): String? = null
     fun configFile(profile: String): String? = null
+
+    /** The runtime in the profile's own config, like `docker` or `containerd+k3s`; null when it is not clear. */
+    fun configuredRuntime(profile: String): String? = null
     fun daemonLog(profile: String): String? = null
 
     private fun unsupported(): Nothing = throw UnsupportedOperationException("not supported by this ColimaProvider")
@@ -111,8 +116,10 @@ class ColimaCliProvider(
         return checked("colima stop", runner.run(cmd(*args), 5.minutes, onLine = onLine), 5.minutes)
     }
 
-    override fun delete(profile: String) =
-        checked("colima delete", runner.run(cmd("delete", "--force", "--profile", profileName(profile)), 2.minutes), 2.minutes)
+    override fun delete(profile: String, withData: Boolean): CommandResult {
+        val args = listOfNotNull("delete", "--force", "--data".takeIf { withData }, "--profile", profileName(profile))
+        return checked("colima delete", runner.run(cmd(*args.toTypedArray()), 2.minutes), 2.minutes)
+    }
 
     override fun discoverProfiles(): List<String> =
         colimaDir.listFiles().orEmpty()
@@ -129,7 +136,33 @@ class ColimaCliProvider(
 
     override fun configFile(profile: String): String = File(colimaDir, "${profileName(profile)}/colima.yaml").path
 
+    override fun configuredRuntime(profile: String): String? =
+        runCatching { File(configFile(profile)).readText() }.getOrNull()?.let(ColimaConfig::runtime)
+
     override fun daemonLog(profile: String): String = File(colimaDir, "${profileName(profile)}/daemon/daemon.log").path
+}
+
+/** Reads the two keys of a `colima.yaml` that say where a profile keeps its data. */
+object ColimaConfig {
+    /** A stopped profile has no runtime in `colima list`. Anything but one plain value per key gives null. */
+    fun runtime(yaml: String): String? {
+        val lines = yaml.lines().map { it.replace(COMMENT, "").trimEnd() }.filter { it.isNotEmpty() }
+        val runtime = lines.filter { it.startsWith("runtime:") }.map { it.substringAfter(':').trim() }.singleOrNull()?.takeIf { NAME.matches(it) } ?: return null
+        val at = lines.indices.filter { lines[it].startsWith("kubernetes:") }.singleOrNull() ?: return null
+        if (lines[at] != "kubernetes:") return null
+        val block = lines.drop(at + 1).takeWhile { it.startsWith(" ") }
+        val indent = block.firstOrNull()?.indexOfFirst { it != ' ' } ?: return null
+        val enabled = block.filter { it.indexOfFirst { c -> c != ' ' } == indent && it.trimStart().startsWith("enabled:") }
+            .map { it.substringAfter(':').trim() }.singleOrNull()
+        return when (enabled) {
+            "false" -> runtime
+            "true" -> "$runtime+k3s"
+            else -> null
+        }
+    }
+
+    private val COMMENT = Regex("(^|\\s)#.*$")
+    private val NAME = Regex("[a-z]+")
 }
 
 /** Finds Colima's home the way Colima does (`config/files.go`), so custom homes work without a setting. */

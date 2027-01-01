@@ -21,6 +21,8 @@ data class ActionStatus(
     val finishedMillis: Long? = null,
     val progress: List<String> = emptyList(),
     val error: String? = null,
+    /** What a finished action reports. */
+    val result: String? = null,
 )
 
 /** Pushed on `/ws/events`. */
@@ -390,12 +392,35 @@ data class VmDisk(
     val containerNote: String? = null,
 )
 
+/** [KEEP_DATA] deletes the VM and leaves its separate data disk; [EVERYTHING] deletes the data as well. */
+@Serializable
+enum class RemovalMode { KEEP_DATA, EVERYTHING }
+
+/** What one way of deleting a VM would do. [id] goes back with the request, so a changed VM is not deleted. */
+@Serializable
+data class RemovalPlan(
+    val mode: RemovalMode,
+    val id: String,
+    /** What the user types to confirm; each mode has its own. */
+    val confirm: String,
+    val deletes: List<DiskFile>,
+    val keeps: List<DiskFile>,
+    /** Why this way is not offered. */
+    val blocker: String? = null,
+)
+
+@Serializable
+data class RemovalPreview(val disk: VmDisk, val plans: List<RemovalPlan>)
+
+@Serializable
+data class RemoveVmRequest(val confirmName: String, val mode: RemovalMode? = null, val plan: String? = null)
+
 /** A data disk no listed VM uses. A null [note] means that nothing at all claims it. */
 @Serializable
 data class DetachedDisk(val limaHome: String, val disk: DiskFile, val note: String? = null)
 
 @Serializable
-data class DockerDisk(val profile: String, val imagesBytes: Long, val containersBytes: Long, val volumesBytes: Long, val buildCacheBytes: Long, val reclaimableBytes: Long)
+data class DockerDisk(val profile: String, val imagesBytes: Long, val containersBytes: Long, val volumesBytes: Long, val buildCacheBytes: Long, val reclaimableBytes: Long, val unusedVolumes: List<String> = emptyList())
 
 @Serializable
 data class DiskReport(
@@ -423,10 +448,22 @@ data class CleanupSuggestion(
 )
 
 @Serializable
-data class CleanupRequest(val id: String, val confirmName: String, val profile: String? = null)
+data class CleanupRequest(val id: String, val confirmName: String, val profile: String? = null, /** [CleanupResult.plan] of the dry run. */ val plan: String? = null)
 
 @Serializable
-data class CleanupResult(val id: String, val dryRun: Boolean, val items: List<String>, val bytes: Long)
+data class CleanupResult(
+    val id: String,
+    val dryRun: Boolean,
+    val items: List<String>,
+    /** What the tool reports as freed, for Docker inside the VM. */
+    val bytes: Long,
+    /** Names the scope of a dry run; the real run needs it and refuses when the scope has changed. */
+    val plan: String? = null,
+    /** Measured change of the files on the host; negative when they grew, null when it could not be measured. */
+    val hostFreedBytes: Long? = null,
+    /** Items that could not be removed, with the reason. */
+    val failed: List<String> = emptyList(),
+)
 
 @Serializable
 data class PullRequest(val ref: String)

@@ -87,7 +87,7 @@ class ControlLimaServer(
         val about = AboutService(config, paths, backends, { settings.current }, http)
         services = Services(
             config, paths, settings, backends, access, audit, events, actions, inventory, containers, stats, ports,
-            metrics, alerts, channels, notifier, logs, backups, templates, disk, about, VmEditService(paths, backends, backups), kube,
+            metrics, alerts, channels, notifier, logs, backups, templates, disk, VmRemoval(backends, inventory, disk), about, VmEditService(paths, backends, backups), kube,
             TerminalService(backends, inventory, audit, { settings.current }),
             RemoteHostsService(runner, { settings.current }),
             forwards,

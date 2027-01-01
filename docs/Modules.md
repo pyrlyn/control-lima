@@ -88,7 +88,8 @@ The HTTP API and every service behind it. JVM.
 | `LogService` | `LogService.kt` | container, Lima, guest and pod logs |
 | `BackupService` | `backup/` | config backups as `tar.gz`, restore, schedule |
 | `TemplateService` | `TemplateService.kt` | built-in and custom VM templates |
-| `DiskService` | `DiskService.kt` | disk usage and dry-run cleanup |
+| `DiskService` | `DiskService.kt` | disk usage and cleanup: dry run, then the approved scope |
+| `VmRemoval` | `VmRemoval.kt` | deleting a VM with or without its data, by an approved plan |
 | `DiskInventory` | `DiskInventory.kt` | which disk files belong to which VM, detached disks, sizes; reads files only |
 | `PortsService` | `PortsService.kt` | ports, forwards, IPs, conflicts |
 | `VmEditService` | `VmEditService.kt` | `lima.yaml` editing and snapshots |

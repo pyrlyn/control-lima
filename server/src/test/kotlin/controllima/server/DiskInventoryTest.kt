@@ -331,23 +331,4 @@ class DiskInventoryTest {
             assertEquals(setOf("limactl list", "colima list", "stat"), runner.calls.map { c -> if (c[0] == "stat") "stat" else c.take(2).joinToString(" ") }.toSet())
         }
     }
-
-    @Test
-    fun `a colima profile is not deleted while its layout is unknown`() {
-        val home = root.resolve("my colima/_lima")
-        instance("colima-scratch", null, home)
-        instance("colima-work", "additionalDisks:\n- name: colima-work\n", home)
-        dataDisk("colima-work", home)
-        withServer(listOf("""{"name":"scratch","status":"Stopped"}""", """{"name":"work","status":"Stopped"}""")) { runner, call ->
-            val refused = call("DELETE", "/api/vms/colima/scratch", """{"confirmName":"scratch"}""")
-            assertEquals(409, refused.status, refused.body)
-            assertTrue("lima.yaml could not be read" in refused.body, refused.body)
-            assertTrue(runner.calls.none { "delete" in it })
-
-            assertEquals(202, call("DELETE", "/api/vms/colima/work", """{"confirmName":"work"}""").status)
-            val until = System.currentTimeMillis() + 10_000
-            while (runner.calls.toList().none { "delete" in it } && System.currentTimeMillis() < until) Thread.sleep(20)
-            assertEquals(listOf("colima", "delete", "--force", "--profile", "work"), runner.calls.toList().single { "delete" in it })
-        }
-    }
 }

@@ -37,4 +37,4 @@ Rules and sources: [[disk-cleanup]].
 - An unknown number reads "unknown" or "—", never 0.
 
 ## Implementation
-`SettingsPage` in `web/.../SettingsPage.kt`, tabs General, Protected names, Metrics & disk, Access, Audit log, About. Removing a protected name needs the same typed confirmation as a delete. The disk inventory is `DiskInventoryView` in `web/.../DiskSection.kt`; its words come from `DiskText` in `shared/`. Disk cleanup runs a dry run, then a typed confirmation. Audit CSV export defuses spreadsheet formulas (`Format.csvCell`).
+`SettingsPage` in `web/.../SettingsPage.kt`, tabs General, Protected names, Metrics & disk, Access, Audit log, About. Removing a protected name needs the same typed confirmation as a delete. The disk inventory is `DiskInventoryView` in `web/.../DiskSection.kt`; its words come from `DiskText` in `shared/`. Disk cleanup runs a dry run, then a typed confirmation that is good for that dry run only; afterwards it shows the measured change on the host. Audit CSV export defuses spreadsheet formulas (`Format.csvCell`).
