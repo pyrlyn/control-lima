@@ -32,6 +32,8 @@ tags:
   restart it automatically.
 - Restore to a new name = create VM from that config (`limactl create --name <new> <file>`), not started.
 - Never overwrites a protected VM without admin + typed confirmation.
+- The file that a restore overwrites is kept as `backups/pre-restore/<label>-<time>`. Only the newest 10 copies
+  of each file stay; every restore removes older ones.
 
 ## Snapshots (v2)
 

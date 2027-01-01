@@ -234,6 +234,8 @@ class AccessControl(
             return null
         }
         failedLogins.remove(username)
+        // An expired session whose cookie never comes back would otherwise stay until the server stops.
+        sessions.values.removeIf { (_, expires) -> now > expires }
         val sid = Secrets.randomHex(32)
         sessions[sid] = user to now + SESSION_MILLIS
         return sid to user

@@ -98,6 +98,26 @@ class SecurityTest {
     }
 
     @Test
+    fun `a login drops the sessions that expired`() {
+        var now = 1_000L
+        val users = UserStore(dir.resolve("u4.json"))
+        users.create("bob", "correct horse battery", Role.ADMIN)
+        val access = AccessControl(config, TokenStore(dir.resolve("t6.json")), users, { true }) { now }
+        fun login() = assertNotNull(access.login("bob", "correct horse battery")).first
+        fun isSignedIn(sid: String) =
+            access.authenticate(Request("GET", ApiRoutes.SESSION, headers = mapOf("Cookie" to "${ApiRoutes.SESSION_COOKIE}=$sid"))) != null
+        val forgotten = login()
+        now += AccessControl.SESSION_MILLIS / 2
+        val active = login()
+        now += AccessControl.SESSION_MILLIS / 2 + 1
+        val latest = login()
+        // Back to a time when all three were valid: only what is still stored can sign in.
+        now -= AccessControl.SESSION_MILLIS / 2
+        assertFalse(isSignedIn(forgotten), "the expired session is gone although nobody used it")
+        assertTrue(isSignedIn(active) && isSignedIn(latest), "sessions that still run are kept")
+    }
+
+    @Test
     fun `audit log redacts secret params and filters by actor`() {
         val log = AuditLog(dir.resolve("audit.log"))
         log.record("owner", Role.ADMIN, "token.create", null, mapOf("name" to "ci", "password" to "hunter2hunter2"), "ok", 3)
