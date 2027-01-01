@@ -15,8 +15,12 @@ Every restore keeps the file it overwrites under `backups/pre-restore/` ([Backup
 
 Suggestion: list them on the backups page with a delete action, or keep only the newest few per label.
 
+Done: each restore leaves the newest 10 copies of every file.
+
 ## Sessions live only in memory
 
 `AccessControl.sessions` ([Access.kt](../../server/src/main/kotlin/controllima/server/security/Access.kt) line 179) is a map in the server process, so every restart signs every multi-user session out, and expired sessions are removed only when they are used again, so the map keeps one entry per login that is never reused for up to the process lifetime.
 
 Suggestion: drop expired entries on each login (or on a timer); document in the security plan that a restart ends all sessions, since that is a reasonable choice for a local tool.
+
+Done: a sign-in drops expired sessions, and [[security]] says that a restart ends all of them.

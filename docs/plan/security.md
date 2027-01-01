@@ -36,6 +36,9 @@ ControlLima can delete VMs and containers, so the main threats are:
   (`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`) before use.
 - **Secrets**: redacted in API responses (env vars in container inspect shown as `KEY=•••` unless admin
   reveals one, audited), notification secrets in Keychain, never logged.
+- **Sign-in sessions** (multi-user mode) live only in the server's memory, for 12 hours. A restart of
+  ControlLima ends all of them and everybody signs in again; no session is ever written to disk. Each
+  sign-in also drops the sessions that have expired.
 - **Data dir permissions** 0700, files 0600.
 - **Dependencies**: minimal and approved; versions pinned in the catalog; Renovate/Dependabot later.
 - **Audit log** for all writes.

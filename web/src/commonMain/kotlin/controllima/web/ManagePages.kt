@@ -468,7 +468,7 @@ private fun RestoreDialog(m: AppModel, b: BackupInfo, onDismiss: () -> Unit) {
         ConfirmDialog(
             "Restore from backup?",
             confirmName,
-            listOf("Overwrites the current configuration of: " + targets.joinToString { Targets.label(it) }, "Running VMs keep running; restart them yourself to apply."),
+            listOf("Overwrites the current configuration of: " + targets.joinToString { Targets.label(it) }, "The replaced files are kept in the data directory, in backups/pre-restore.", "Running VMs keep running; restart them yourself to apply."),
             confirmLabel = "Restore",
             isProtected = protectedTarget,
             onDismiss = { confirming = false },
