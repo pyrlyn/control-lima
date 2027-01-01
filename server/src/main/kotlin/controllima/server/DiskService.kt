@@ -4,26 +4,31 @@ import controllima.server.backup.BackupService
 import controllima.server.http.conflict
 import controllima.server.http.notFound
 import controllima.server.metrics.MetricsStore
+import controllima.server.security.Secrets
 import controllima.shared.CleanupRequest
 import controllima.shared.CleanupResult
 import controllima.shared.CleanupSuggestion
 import controllima.shared.DiskReport
 import controllima.shared.DockerDisk
+import controllima.shared.PruneResult
 import controllima.shared.Targets
 import controllima.shared.Vm
 import controllima.shared.VmDisk
+import controllima.shared.VmRef
 import controllima.shared.VmSource
 import controllima.shared.VmStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.minutes
 
 /**
  * Disk usage and reclaim suggestions (docs/plan/disk-cleanup.md). Every cleanup runs as a dry run
- * first; the real run needs the suggestion's confirm word. Unused volumes are never deleted.
+ * first; the real run needs the plan of that dry run and the suggestion's confirm word. Unused volumes are never deleted.
  */
 class DiskService(
     private val backends: Backends,
@@ -57,18 +62,13 @@ class DiskService(
 
     /** The disks of one VM, without the Docker calls of [report]. */
     suspend fun vmDisk(vm: Vm): VmDisk = withContext(Dispatchers.IO) {
-        readDisks().vms.firstOrNull { it.target == vm.ref.targetId } ?: notFound("No VM ${vm.name}")
+        val disk = readDisks().vms.firstOrNull { it.target == vm.ref.targetId } ?: notFound("No VM ${vm.name}")
+        // Colima lists no runtime for a stopped profile; its config still says which one it is.
+        if (disk.runtime != null || vm.source != VmSource.COLIMA) disk else disk.copy(runtime = backends.colima().configuredRuntime(vm.name))
     }
 
-    /**
-     * Why [vm] must not be deleted from here, or null. `colima delete` keeps a separate data disk and removes
-     * everything else, so what is lost depends on the layout. `limactl delete` never touches data disks.
-     */
-    suspend fun deleteBlocker(vm: Vm): String? {
-        if (vm.source != VmSource.COLIMA) return null
-        val problems = vmDisk(vm).problems.ifEmpty { return null }
-        return "Not deleted, because it is not certain which data would be lost: ${problems.joinToString("; ")}. Use colima delete yourself if you are sure."
-    }
+    /** Free space on the volume of the VMs, or null when it cannot be read. */
+    fun hostFreeBytes(): Long? = runCatching { backends.host.diskSpace(limaHomes().first()).freeBytes }.getOrNull()
 
     /** Each configured Lima home, the default one first, and the one Colima uses. */
     private fun limaHomes(): List<String> =
@@ -97,8 +97,8 @@ class DiskService(
                 out += CleanupSuggestion("build-cache:${d.profile}", "Build cache (${d.profile})", d.buildCacheBytes, confirm = PRUNE)
             }
             if (d.volumesBytes > 0) {
-                out += CleanupSuggestion("volumes:${d.profile}", "Volumes (${d.profile})", d.volumesBytes,
-                    note = "Volumes hold data; ControlLima lists them but never deletes them. Use docker volume rm yourself.")
+                out += CleanupSuggestion("volumes:${d.profile}", "Volumes (${d.profile})", d.volumesBytes, d.unusedVolumes,
+                    note = "Volumes hold data; ControlLima lists those no container uses but never deletes them. Use docker volume rm yourself.")
             }
         }
         inventory.snapshot.value.vms.filter { it.status == VmStatus.RUNNING && it.sshConfigFile != null }.forEach { vm ->
@@ -125,51 +125,95 @@ class DiskService(
         return metrics.targets().filter { it.startsWith("vm:") && it !in live }
     }
 
+    /** What one cleanup would do now. [scope] names what it touches; [run] does it and measures with [usedBytes]. */
+    private class Cleanup(
+        val confirm: String,
+        val items: List<String>,
+        val bytes: Long,
+        val scope: List<String> = items,
+        val usedBytes: suspend () -> Long?,
+        val run: suspend () -> Outcome,
+    )
+
+    private class Outcome(val items: List<String>, val bytes: Long, val failed: List<String> = emptyList())
+
+    private val cleanups = Mutex()
+
+    /**
+     * A dry run lists the scope and names it in [CleanupResult.plan]. The real run needs that name, looks at the
+     * scope again and deletes nothing when it is another one. Real runs wait for each other.
+     */
     suspend fun cleanup(request: CleanupRequest, dryRun: Boolean): CleanupResult = withContext(Dispatchers.IO) {
-        val id = request.id
+        if (dryRun) {
+            val now = prepare(request.id)
+            return@withContext CleanupResult(request.id, true, now.items, now.bytes, plan = planId(request.id, now))
+        }
+        cleanups.withLock {
+            val now = prepare(request.id)
+            if (request.confirmName != now.confirm) throw IllegalArgumentException("Type \"${now.confirm}\" to confirm")
+            val approved = request.plan ?: throw IllegalArgumentException("Run the cleanup as a dry run first and send its plan")
+            if (approved != planId(request.id, now)) conflict("What this cleanup would remove has changed. Nothing was deleted; run the preview again")
+            val before = now.usedBytes()
+            val done = now.run()
+            val after = now.usedBytes()
+            val freed = if (before == null || after == null) null else before - after
+            CleanupResult(request.id, false, done.items, done.bytes, hostFreedBytes = freed, failed = done.failed)
+        }
+    }
+
+    private fun planId(id: String, cleanup: Cleanup) = Secrets.sha256((listOf(id) + cleanup.scope.sorted()).joinToString("\n")).take(16)
+
+    private suspend fun prepare(id: String): Cleanup {
         val kind = id.substringBefore(':')
         val arg = id.substringAfter(':', "")
-        fun confirm(word: String) {
-            if (!dryRun && request.confirmName != word) throw IllegalArgumentException("Type \"$word\" to confirm")
-        }
-        when (kind) {
+        return when (kind) {
             "images", "containers", "build-cache" -> {
                 val docker = backends.docker(arg) ?: notFound("Docker is not available for profile $arg")
-                confirm(PRUNE)
+                val used: suspend () -> Long? = { allocated(VmRef(VmSource.COLIMA, arg)) }
+                fun prune(call: (Boolean) -> PruneResult) =
+                    call(true).let { Cleanup(PRUNE, it.images, it.bytes, usedBytes = used) { call(false).let { r -> Outcome(r.images, r.bytes) } } }
                 when (kind) {
-                    "images" -> docker.pruneImages(dryRun).let { CleanupResult(id, dryRun, it.images, it.bytes) }
-                    "containers" -> docker.pruneContainers(dryRun).let { CleanupResult(id, dryRun, it.images, it.bytes) }
-                    else -> if (dryRun) CleanupResult(id, true, emptyList(), docker.systemDf(arg).buildCacheBytes)
-                    else CleanupResult(id, false, emptyList(), docker.pruneBuildCache())
+                    "images" -> prune(docker::pruneImages)
+                    "containers" -> prune(docker::pruneContainers)
+                    else -> Cleanup(PRUNE, emptyList(), docker.systemDf(arg).buildCacheBytes, usedBytes = used) { Outcome(emptyList(), docker.pruneBuildCache()) }
                 }
             }
             "fstrim" -> {
                 val ref = Targets.parseVm(arg) ?: notFound("Unknown VM")
                 val vm = inventory.find(ref) ?: notFound("No VM ${ref.name}")
                 if (vm.status != VmStatus.RUNNING) conflict("${vm.name} is not running")
-                confirm(vm.name)
-                if (dryRun) return@withContext CleanupResult(id, true, listOf("sudo fstrim -av in ${vm.name}"), 0)
-                val instance = backends.limaInstance(vm)
-                val result = backends.guest.exec(vm.sshConfigFile ?: conflict("${vm.name} has no SSH config"), instance, "sudo -n fstrim -av", 5.minutes)
-                check(result.ok) { "fstrim failed (exit ${result.exitCode}); passwordless sudo is required" }
-                CleanupResult(id, false, result.stdout.lines().filter { it.isNotBlank() }, 0)
+                val config = vm.sshConfigFile ?: conflict("${vm.name} has no SSH config")
+                fun fstrim(options: String): List<String> {
+                    val result = backends.guest.exec(config, backends.limaInstance(vm), "sudo -n fstrim $options", 5.minutes)
+                    check(result.ok) { "fstrim failed (exit ${result.exitCode}); it must be installed and sudo must work without a password" }
+                    return result.stdout.lines().filter { it.isNotBlank() }
+                }
+                // The dry run asks the guest too, so a guest without fstrim or sudo shows before anything runs.
+                val planned = fstrim("-avn")
+                Cleanup(vm.name, planned, 0, scope = planned.map { it.substringBefore(':') }, usedBytes = { allocated(ref) }) { Outcome(fstrim("-av"), 0) }
             }
             "backups" -> {
                 val old = oldBackups()
-                confirm(DELETE)
-                if (!dryRun) old.forEach { backups.delete(it.id) }
-                CleanupResult(id, dryRun, old.map { it.id }, old.sumOf { it.sizeBytes })
+                Cleanup(DELETE, old.map { it.id }, old.sumOf { it.sizeBytes }, usedBytes = { backups.sizeBytes() }) {
+                    val errors = old.associateWith { b -> runCatching { backups.delete(b.id) }.exceptionOrNull() }
+                    val (deleted, failed) = old.partition { errors[it] == null }
+                    Outcome(deleted.map { it.id }, deleted.sumOf { it.sizeBytes }, failed.map { "${it.id}: ${errors[it]?.message ?: "could not be deleted"}" })
+                }
             }
             "metrics" -> {
                 val orphans = orphanMetrics()
-                confirm(DELETE)
-                if (!dryRun) orphans.forEach(metrics::forget)
-                CleanupResult(id, dryRun, orphans, 0)
+                Cleanup(DELETE, orphans, 0, usedBytes = { metrics.sizeBytes() }) {
+                    orphans.forEach(metrics::forget)
+                    Outcome(orphans, 0)
+                }
             }
             "volumes" -> conflict("Volumes are never deleted by ControlLima")
             else -> notFound("Unknown cleanup $id")
         }
     }
+
+    /** What the disk files of a VM use on the host; null when that is not known. */
+    private suspend fun allocated(ref: VmRef): Long? = inventory.find(ref)?.let { runCatching { vmDisk(it).allocatedBytes }.getOrNull() }
 
     companion object {
         const val PRUNE = "prune"

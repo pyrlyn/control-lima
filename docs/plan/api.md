@@ -28,7 +28,8 @@ All endpoints are on `127.0.0.1:<port>`. JSON bodies use the models in `shared`.
 | GET | `/api/vms/{source}/{name}` | V | MVP | one VM with config summary, forwards, IPs |
 | POST | `/api/vms/{source}/{name}/start` | O | MVP | start (explicit user action only) |
 | POST | `/api/vms/{source}/{name}/stop` | O | MVP | stop (`?force=true` A) |
-| DELETE | `/api/vms/{source}/{name}` | A | MVP | body `{"confirmName": "<name>"}`; 409 if protected |
+| DELETE | `/api/vms/{source}/{name}` | A | MVP | body `{confirmName, mode, plan}` from the removal preview; 400 without mode or plan, 409 if protected, not stopped, not offered or changed since the preview |
+| GET | `/api/vms/{source}/{name}/removal` | V | v1 | what deleting would remove and keep, one plan per mode `KEEP_DATA` and `EVERYTHING`; changes nothing |
 | POST | `/api/vms/{source}/{name}/rename` | A | v1 | body `{newName, confirmName}`; stopped VMs only |
 | POST | `/api/vms/{source}/{name}/clone` | A | v1 | where supported |
 | GET | `/api/containers?profile=` | V | MVP | containers of a Colima profile; v2: `lima:<vm>` lists nerdctl containers of a Lima VM |
@@ -65,7 +66,8 @@ All endpoints are on `127.0.0.1:<port>`. JSON bodies use the models in `shared`.
 | GET/POST/PUT/DELETE | `/api/templates[/{id}]` | V/A | v1 | templates |
 | POST | `/api/templates/{id}/create-vm` | O | v1 | `{name, overrides}`; returns preview first (`?dryRun=true`) |
 | GET | `/api/disk` | V | v1 | disk files, layout and usage per VM, detached disks, Docker disk usage, cleanup suggestions |
-| GET | `/api/vms/{source}/{name}/disks` | V | v1 | the disks of one VM, for the delete dialog |
+| GET | `/api/vms/{source}/{name}/disks` | V | v1 | the disks of one VM |
+| POST | `/api/disk/cleanup` | A | v1 | `{id, confirmName, plan}`; a dry run unless `?dryRun=false`, which needs the `plan` of the dry run; 409 if the scope changed |
 | GET/PUT | `/api/settings` | V/A | v1 | settings |
 | GET/POST/DELETE | `/api/tokens[/{id}]` | A | v1 | named tokens with roles |
 | GET/POST/DELETE | `/api/users[/{id}]` | A | v1 | optional multi-user |

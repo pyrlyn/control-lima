@@ -169,7 +169,8 @@ class BackupService(
 
     @Synchronized
     fun delete(id: String) {
-        file(id).delete()
+        val file = file(id)
+        check(file.delete() || !file.exists()) { "The backup file could not be deleted" }
         manifests.remove(id)
     }
 

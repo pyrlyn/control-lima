@@ -40,20 +40,55 @@ equivalent is read for containerd or Incus, and the page says so.
 `colima delete` keeps a separate data disk and removes everything else. ControlLima therefore refuses to
 delete a Colima profile while its layout or the owner of a disk is not certain.
 
+### How a VM is removed (DL-03)
+
+`VmRemoval` in `server/` makes one plan per mode. A plan lists the exact files it deletes and keeps, has its own
+words to type, and says why it is not offered. `GET .../removal` shows the plans and changes nothing.
+
+| | Keep the data | Delete everything |
+| --- | --- | --- |
+| To confirm | the VM name | the VM name and the words `and its data` |
+| Lima VM with data disks | `limactl delete`, the data disks stay | not offered: Lima keeps data disks; use `limactl disk delete` yourself afterwards |
+| Lima VM with one disk or an unknown layout | not offered | `limactl delete`, with a warning that everything may be lost |
+| Colima, separate data disk | `colima delete`; only for Docker, containerd and Incus without Kubernetes, read from `colima.yaml` while the profile is stopped | `colima delete --data`; not offered when the profile has a data disk that Colima would leave behind |
+| Colima, one disk | not offered | `colima delete` |
+| Colima, unknown layout or disputed disk | not offered | not offered |
+
+The request carries the mode, the words and the id of the plan. The id covers the state of the VM, its runtime,
+layout, and the path, identity and owners of every disk file. The server makes the plan again when the request
+arrives and once more, after a fresh listing, right before the command; another id stops the removal. There is
+no fallback from one mode to the other: a request without a mode is refused.
+
+Afterwards the server looks at the files again. It reports what they used and the free space of the host before and
+after. If a file that should be gone is still there, or a kept one is missing, the action fails and names it, also
+when the command reported success (Colima skips the data disk when its own records do not know it; Colima before
+0.9 has no `--data`). Nothing is tried a second time. A kept data disk is not a backup.
+
+### How a cleanup runs (DL-03)
+
+The dry run lists what would go and returns a `plan` that names this scope. The real run needs the plan and the
+confirm word, looks at the scope again and deletes nothing when it has changed. Real runs wait for each other.
+`bytes` is what the tool reports, `hostFreedBytes` is the measured change of the files on the host; the second is
+often 0 until the guest is trimmed, and it can be negative. The dry run of a trim calls `fstrim --dry-run` in the
+guest, so a guest without `fstrim` or without passwordless sudo fails there. The build cache has no item list, so its
+plan covers the profile only. Volumes that no container uses are listed by name and never deleted, and neither are
+detached disks.
+
 ## DL-03 — Reclaim and explicit cleanup outcomes (P1)
 
-- [ ] Guest cleanup: suggest measured dangling images, stopped containers, build cache; list unused volumes but never automatically delete them. Retain old backup and metrics-history suggestions.
-- [ ] Host reclamation: distinguish unused guest bytes, potential sparse-file reclamation, and actual measured change in host allocation/free space; fstrim is explicit and capability-gated. No unsupported estimate or guarantee.
-- [ ] VM-only removal preserving confirmed persistent data: show exact VM and data disk paths, affected profile, runtime/version and verification. Preservation is not guaranteed backup/recovery. Do not offer where layout/semantics are unknown.
-- [ ] Full profile removal including container data: separate explicit irreversible action with its own scoped confirmation and data-loss warning; no silent fallback from preserve mode.
-- [ ] Every cleanup is a dry run first, admin only, fresh scope-specific confirmation, audit. Revalidate profile/attachment/state immediately before execution; reject changed scope, surface partial failures, refresh host/guest measurements. Detached/orphan/unknown disks never auto-deleted.
+- [x] Guest cleanup: suggest measured dangling images, stopped containers, build cache; list unused volumes but never automatically delete them. Retain old backup and metrics-history suggestions.
+- [x] Host reclamation: distinguish unused guest bytes, potential sparse-file reclamation, and actual measured change in host allocation/free space; fstrim is explicit and capability-gated. No unsupported estimate or guarantee.
+- [x] VM-only removal preserving confirmed persistent data: show exact VM and data disk paths, affected profile, runtime/version and verification. Preservation is not guaranteed backup/recovery. Do not offer where layout/semantics are unknown.
+- [x] Full profile removal including container data: separate explicit irreversible action with its own scoped confirmation and data-loss warning; no silent fallback from preserve mode.
+- [x] Every cleanup is a dry run first, admin only, fresh scope-specific confirmation, audit. Revalidate profile/attachment/state immediately before execution; reject changed scope, surface partial failures, refresh host/guest measurements. Detached/orphan/unknown disks never auto-deleted.
 
 ## DL-04 — Test matrix (P0/P1)
 
 Use injected inventory/runtime/operation adapters and canned outputs; tests must not delete real VM or container data.
 
-`DiskInventoryTest` covers the rows up to "Sparse files, shared base", without the preservation mode of DL-03.
-The rows after that belong to DL-03 and are open.
+`DiskInventoryTest` covers the rows up to "Sparse files, shared base"; `VmRemovalTest` covers the preservation
+mode and the rows after that. Both build their folders in a temporary directory and answer every command from a
+script, so no real VM or container is touched. `ApiTest` checks the roles.
 
 | Fixture | Expected behavior |
 | --- | --- |
@@ -70,9 +105,9 @@ The rows after that belong to DL-03 and are open.
 | Changed attachment, partial failure | Abort stale plan or report partial result; no destructive retries |
 | Permission denied / cancelled | No data mutation |
 
-- [ ] Unit tests for parsing, version/layout detection, accounting, plan validation.
-- [ ] Contract tests per runtime with fixtures, including dry-run zero mutations and cancellation.
-- [ ] Document preservation versus deletion behavior and prove tests touch no real VM data.
+- [x] Unit tests for parsing, version/layout detection, accounting, plan validation.
+- [x] Contract tests per runtime with fixtures, including dry-run zero mutations and cancellation.
+- [x] Document preservation versus deletion behavior and prove tests touch no real VM data.
 
 ## References
 

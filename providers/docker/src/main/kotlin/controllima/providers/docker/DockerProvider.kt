@@ -539,7 +539,7 @@ object DockerJson {
     private data class DfContainerDto(@SerialName("SizeRw") val sizeRw: Long = 0, @SerialName("State") val state: String = "")
 
     @Serializable
-    private data class DfVolumeDto(@SerialName("UsageData") val usage: UsageDto? = null)
+    private data class DfVolumeDto(@SerialName("Name") val name: String, @SerialName("UsageData") val usage: UsageDto? = null)
 
     @Serializable
     private data class UsageDto(@SerialName("Size") val size: Long = 0, @SerialName("RefCount") val refCount: Int = 0)
@@ -552,7 +552,8 @@ object DockerJson {
         val images = d.images.orEmpty()
         val unusedImages = images.filter { it.containers == 0 }.sumOf { (it.size - it.shared).coerceAtLeast(0) }
         val stoppedContainers = d.containers.orEmpty().filter { it.state != "running" }.sumOf { it.sizeRw }
-        val unusedVolumes = d.volumes.orEmpty().filter { (it.usage?.refCount ?: 1) == 0 }.sumOf { it.usage?.size?.coerceAtLeast(0) ?: 0 }
+        val unused = d.volumes.orEmpty().filter { (it.usage?.refCount ?: 1) == 0 }
+        val unusedVolumes = unused.sumOf { it.usage?.size?.coerceAtLeast(0) ?: 0 }
         val cache = d.buildCache.orEmpty()
         return DockerDisk(
             profile = profile,
@@ -561,6 +562,7 @@ object DockerJson {
             volumesBytes = d.volumes.orEmpty().sumOf { it.usage?.size?.coerceAtLeast(0) ?: 0 },
             buildCacheBytes = cache.sumOf { it.size },
             reclaimableBytes = unusedImages + stoppedContainers + unusedVolumes + cache.filter { !it.inUse }.sumOf { it.size },
+            unusedVolumes = unused.map { it.name },
         )
     }
 

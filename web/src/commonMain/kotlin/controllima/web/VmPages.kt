@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,6 +37,7 @@ import controllima.shared.Format
 import controllima.shared.Metric
 import controllima.shared.MetricSeries
 import controllima.shared.Names
+import controllima.shared.RemovalMode
 import controllima.shared.Role
 import controllima.shared.Severity
 import controllima.shared.Vm
@@ -299,21 +301,44 @@ private const val REMOTE_REFRESH_MILLIS = 30_000L
 fun isProtected(m: AppModel, vm: Vm) = vm.protected || !Confirm.canDelete(vm.name, m.protectedNames)
 
 /** Buttons for one VM with their dialogs; used by the list and the detail page. */
-/** Says what a delete removes and what it keeps, from the VM's own disk layout. */
+/** Keeps the data unless the user switches to the full removal, which has its own warning and its own words to type. */
 @Composable
 private fun DeleteVmDialog(m: AppModel, vm: Vm, onDismiss: () -> Unit, onDeleted: () -> Unit) {
-    val disks = load(vm.ref) { m.api.vmDisks(vm.ref) }
-    ConfirmDialog(
-        title = "Delete VM ${vm.name}?",
-        name = vm.name,
-        details = listOf("Source: ${vm.source.slug}" + (vm.home?.let { ", home $it" } ?: "")) +
-            (disks.value?.let { DiskText.deleteEffects(it, m.units) } ?: listOf(disks.error?.let { "The disk layout could not be read: $it" } ?: "Reading the disk layout…")),
-        isProtected = isProtected(m, vm),
-        warning = if (vm.status == VmStatus.UNRESPONSIVE) Strings.UNRESPONSIVE_DELETE else if (vm.status == VmStatus.RUNNING) "Stop the VM first; a running VM cannot be deleted." else null,
-        onDismiss = onDismiss,
-    ) { typed ->
-        val id = m.api.deleteVm(vm.ref, typed).actionId
-        m.track("Delete ${vm.name}", id) { onDeleted() }
+    val removal = load(vm.ref) { m.api.vmRemoval(vm.ref) }
+    val preview = removal.value
+    val keep = preview?.plans?.firstOrNull { it.mode == RemovalMode.KEEP_DATA }
+    val everything = preview?.plans?.firstOrNull { it.mode == RemovalMode.EVERYTHING }
+    var mode by remember { mutableStateOf(RemovalMode.KEEP_DATA) }
+    val plan = if (mode == RemovalMode.KEEP_DATA) keep else everything
+    // A new key clears what was typed: the words of one mode never confirm the other.
+    key(plan?.id) {
+        ConfirmDialog(
+            title = "Delete VM ${vm.name}?",
+            name = plan?.takeIf { it.blocker == null }?.confirm.orEmpty(),
+            details = listOf("Source: ${vm.source.slug}" + (vm.home?.let { ", home $it" } ?: "")) +
+                if (preview != null && plan != null) DiskText.removal(preview.disk, plan, m.units)
+                else listOf(removal.error?.let { "The disk layout could not be read: $it" } ?: "Reading the disk layout…"),
+            confirmLabel = if (mode == RemovalMode.EVERYTHING) "Delete with data" else Strings.DELETE,
+            isProtected = isProtected(m, vm),
+            warning = when {
+                vm.status == VmStatus.UNRESPONSIVE -> Strings.UNRESPONSIVE_DELETE
+                vm.status == VmStatus.RUNNING -> "Stop the VM first; a running VM cannot be deleted."
+                preview == null || plan == null || plan.blocker != null -> null
+                else -> DiskText.removalWarning(preview.disk, plan)
+            },
+            extra = {
+                if (mode == RemovalMode.KEEP_DATA && everything != null) {
+                    if (everything.blocker == null) SmallAction("${DiskText.mode(RemovalMode.EVERYTHING)}…", danger = true) { mode = RemovalMode.EVERYTHING }
+                    else Text(DiskText.removal(preview.disk, everything, m.units).single(), style = MaterialTheme.typography.bodySmall)
+                } else if (mode == RemovalMode.EVERYTHING && keep?.blocker == null) {
+                    SmallAction(DiskText.mode(RemovalMode.KEEP_DATA)) { mode = RemovalMode.KEEP_DATA }
+                }
+            },
+            onDismiss = onDismiss,
+        ) { typed ->
+            val id = m.api.deleteVm(vm.ref, typed, plan!!.mode, plan.id).actionId
+            m.track("Delete ${vm.name}", id) { onDeleted() }
+        }
     }
 }
 

@@ -112,17 +112,38 @@ class UiLogicTest {
         val root = DiskFile(DiskRole.ROOT, "diffdisk", "/l/colima/diffdisk", 2 * gib, 20 * gib, 20 * gib)
         val data = DiskFile(DiskRole.DATA, "colima", "/l/_disks/colima/datadisk", 5 * gib, 60 * gib, 60 * gib)
         val single = VmDisk("vm:colima/default", "default", VmSource.COLIMA, DiskLayout.SINGLE_DISK, listOf(root))
-        fun text(d: VmDisk) = DiskText.deleteEffects(d, SizeUnits.BINARY)
+        fun plan(mode: RemovalMode, deletes: List<DiskFile>, keeps: List<DiskFile> = emptyList()) = RemovalPlan(mode, "id", "default", deletes, keeps)
+        fun text(d: VmDisk, plan: RemovalPlan) = DiskText.removal(d, plan, SizeUnits.BINARY)
 
-        assertEquals("Host space to be freed: up to 2.0 GiB", text(single)[0])
-        assertTrue("its data are deleted" in text(single)[1])
-        val separate = text(single.copy(layout = DiskLayout.SEPARATE_DATA, files = listOf(root, data)))
-        assertEquals("Host space to be freed: up to 2.0 GiB", separate[0], "the kept data disk frees nothing")
-        assertTrue(separate.none { "its data are deleted" in it })
-        assertTrue(separate.any { "Data disk colima is kept: /l/_disks/colima/datadisk" in it })
-        val unknown = text(single.copy(layout = DiskLayout.UNKNOWN, files = emptyList(), problems = listOf("why")))
+        val everything = plan(RemovalMode.EVERYTHING, listOf(root))
+        assertEquals("Host space to be freed: up to 2.0 GiB", text(single, everything)[0])
+        assertTrue("all its data are deleted" in DiskText.removalWarning(single, everything))
+
+        val two = single.copy(layout = DiskLayout.SEPARATE_DATA, files = listOf(root, data))
+        val keep = plan(RemovalMode.KEEP_DATA, listOf(root), listOf(data))
+        val kept = text(two, keep)
+        assertEquals("Host space to be freed: up to 2.0 GiB", kept[0], "the kept data disk frees nothing")
+        assertTrue("its data" !in DiskText.removalWarning(two, keep))
+        assertTrue(kept.any { it.startsWith("Deleted: root disk") && "/l/colima/diffdisk" in it })
+        assertTrue(kept.any { it.startsWith("Kept: data disk colima") && "/l/_disks/colima/datadisk" in it })
+        val full = text(two, plan(RemovalMode.EVERYTHING, listOf(root, data)))
+        assertEquals("Host space to be freed: up to 7.0 GiB", full[0])
+        assertTrue(full.any { it.startsWith("Deleted: data disk colima") } && full.none { it.startsWith("Kept") })
+
+        val lost = single.copy(layout = DiskLayout.UNKNOWN, files = emptyList(), problems = listOf("why"))
+        val unknown = text(lost, plan(RemovalMode.EVERYTHING, emptyList()))
         assertEquals("Host space to be freed: unknown", unknown[0])
-        assertTrue("Everything in it may be lost" in unknown[1])
+        assertTrue("Everything in it may be lost" in DiskText.removalWarning(lost, plan(RemovalMode.EVERYTHING, emptyList())))
         assertEquals("why", unknown.last())
+        assertEquals(listOf("Delete the VM, keep its data disk is not offered: because"), text(lost, keep.copy(blocker = "because")))
+    }
+
+    @Test
+    fun cleanupReportsWhatWasMeasured() {
+        val r = CleanupResult("images:default", false, listOf("a"), 2048, hostFreedBytes = 1024)
+        assertEquals("Removed 2.0 KiB; files on the host shrank by 1.0 KiB", DiskText.cleaned(r, SizeUnits.BINARY))
+        assertTrue("grew by 1.0 KiB" in DiskText.cleaned(r.copy(hostFreedBytes = -1024), SizeUnits.BINARY))
+        assertTrue("could not be measured" in DiskText.cleaned(r.copy(hostFreedBytes = null), SizeUnits.BINARY))
+        assertTrue(DiskText.cleaned(r.copy(failed = listOf("b: busy")), SizeUnits.BINARY).endsWith("Not removed: b: busy"))
     }
 }

@@ -62,17 +62,37 @@ class ColimaProviderTest {
         colima.start("work")
         colima.stop("work", force = true)
         colima.delete("work")
+        colima.delete("work", withData = true)
         colima.probe("work")
         assertEquals(
             listOf(
                 listOf("colima", "--verbose", "start", "--profile", "work"),
                 listOf("colima", "--verbose", "stop", "--force", "--profile", "work"),
                 listOf("colima", "--verbose", "delete", "--force", "--profile", "work"),
+                listOf("colima", "--verbose", "delete", "--force", "--data", "--profile", "work"),
                 listOf("colima", "--verbose", "ssh", "--profile", "work", "--", "true"),
             ),
             runner.calls,
         )
         assertFailsWith<ColimaException> { colima.delete("../x") }
+    }
+
+    @Test
+    fun readsTheRuntimeOfAStoppedProfile() {
+        fun runtime(yaml: String) = ColimaConfig.runtime(yaml)
+        assertEquals("docker", runtime("# the runtime: none\nruntime: docker # default\n\nkubernetes:\n  # enabled: true\n  enabled: false\n  version: v1\ncpu: 2\n"))
+        assertEquals("containerd+k3s", runtime("kubernetes:\n    enabled: true\nruntime: containerd\n"))
+        // Everything that is not plain stays unknown, because a wrong answer could cost data.
+        listOf(
+            "",
+            "runtime: docker\n",
+            "kubernetes:\n  enabled: false\n",
+            "runtime: docker\nruntime: incus\nkubernetes:\n  enabled: false\n",
+            "runtime: *name\nkubernetes:\n  enabled: false\n",
+            "runtime: docker\nkubernetes: {enabled: true}\n",
+            "runtime: docker\nkubernetes:\n  enabled: maybe\n",
+            "runtime: docker\nkubernetes:\n  other:\n    enabled: false\n",
+        ).forEach { assertEquals(null, runtime(it), it) }
     }
 
     @Test

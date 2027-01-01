@@ -135,6 +135,7 @@ class DockerProviderTest {
         val df = docker.systemDf("default")
         assertEquals(800, df.containersBytes)
         assertEquals(1000 + 300 + 2048 + 7000L, df.reclaimableBytes)
+        assertEquals(listOf("v1"), df.unusedVolumes)
     }
 
     @Test

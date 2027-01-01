@@ -38,8 +38,6 @@ three phases of the [[docs/plan/README|product plan]]:
 
 Planned, not built:
 
-- Version-aware disk cleanup: removing a VM while keeping its data disk, and measuring what a cleanup
-  really gave back to the host (DL-03 in [[disk-cleanup]]). The inventory of DL-01 and DL-02 is built.
 - A single native binary and a signed desktop package. [[packaging-updates]] records the evaluation
   and the decision to stay on the JVM distribution.
 

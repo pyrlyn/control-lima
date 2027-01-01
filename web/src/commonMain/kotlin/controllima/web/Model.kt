@@ -328,7 +328,7 @@ class AppModel(val api: ApiClient, val scope: CoroutineScope, private val onSign
                 delay(1_500)
                 val status = runCatching { api.action(id) }.getOrNull() ?: continue
                 if (status.state == ActionState.RUNNING) continue
-                toast(if (status.state == ActionState.SUCCEEDED) "$label: done" else "$label failed: ${status.error ?: "unknown error"}")
+                toast(if (status.state == ActionState.SUCCEEDED) "$label: ${status.result ?: "done"}" else "$label failed: ${status.error ?: "unknown error"}")
                 refreshVms()
                 onDone()
                 break

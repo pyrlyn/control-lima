@@ -210,18 +210,41 @@ object DiskText {
         "images ${size(d.imagesBytes, units)}, containers ${size(d.containersBytes, units)}, volumes ${size(d.volumesBytes, units)}, " +
             "build cache ${size(d.buildCacheBytes, units)}; reclaimable inside the VM ${size(d.reclaimableBytes, units)}"
 
-    /** What a delete does to the data of [d]; neither `limactl delete` nor `colima delete` removes a data disk. */
-    fun deleteEffects(d: VmDisk, units: SizeUnits): List<String> {
-        val data = d.files.filter { it.role == DiskRole.DATA }
-        val lost = "cannot be restored except from a backup."
-        val freed = d.files.filter { it.role != DiskRole.DATA && it.sharedWith.isEmpty() }.map { it.allocatedBytes }
+    /** Exactly which files [plan] deletes and keeps; [d] is the VM it was made for. */
+    fun removal(d: VmDisk, plan: RemovalPlan, units: SizeUnits): List<String> {
+        plan.blocker?.let { return listOf("${mode(plan.mode)} is not offered: $it") }
+        val freed = plan.deletes.filter { it.sharedWith.isEmpty() }.map { it.allocatedBytes }
         val bytes = if (freed.isEmpty() || null in freed) null else freed.sumOf { it ?: 0 }
-        return listOf("Host space to be freed: ${bytes?.let { "up to ${Format.bytes(it, units)}" } ?: "unknown"}") + when (d.layout) {
-            DiskLayout.SINGLE_DISK -> listOf("The VM, its disk and its data are deleted and $lost")
-            DiskLayout.SEPARATE_DATA -> listOf("The VM and its root disk are deleted and $lost") +
-                data.map { "Data disk ${it.name} is kept: ${it.path}. That is not a backup." }
-            DiskLayout.UNKNOWN -> listOf("It is not known where this VM keeps its data. Everything in it may be lost and $lost")
-        } + d.problems
+        return listOf("Host space to be freed: ${bytes?.let { "up to ${Format.bytes(it, units)}" } ?: "unknown"}") +
+            plan.deletes.map { "Deleted: ${file(it, units)}, ${it.path}" } +
+            plan.keeps.map { "Kept: ${file(it, units)}, ${it.path}. That is not a backup." } +
+            d.problems
+    }
+
+    /** What is lost for good. */
+    fun removalWarning(d: VmDisk, plan: RemovalPlan): String {
+        val lost = "cannot be restored except from a backup."
+        return when {
+            plan.mode == RemovalMode.KEEP_DATA -> "The VM and its root disk are deleted and $lost"
+            d.layout == DiskLayout.UNKNOWN -> "It is not known where this VM keeps its data. Everything in it may be lost and $lost"
+            else -> "The VM and all its data are deleted and $lost"
+        }
+    }
+
+    fun mode(mode: RemovalMode): String = when (mode) {
+        RemovalMode.KEEP_DATA -> "Delete the VM, keep its data disk"
+        RemovalMode.EVERYTHING -> "Delete the VM and its data"
+    }
+
+    fun cleaned(r: CleanupResult, units: SizeUnits): String {
+        val host = r.hostFreedBytes
+        val measured = when {
+            host == null -> "the change on the host could not be measured"
+            host < 0 -> "files on the host grew by ${Format.bytes(-host, units)}"
+            else -> "files on the host shrank by ${Format.bytes(host, units)}"
+        }
+        val done = if (r.bytes > 0) "Removed ${Format.bytes(r.bytes, units)}; $measured" else "Done; $measured"
+        return if (r.failed.isEmpty()) done else "$done. Not removed: ${r.failed.joinToString("; ")}"
     }
 }
 

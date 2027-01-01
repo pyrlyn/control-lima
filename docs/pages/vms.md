@@ -22,7 +22,7 @@ IPs). Hidden when no remote hosts are configured. Refreshed every 30 s.
 
 ## Actions
 - Start, stop (operator), force stop (admin).
-- Delete (admin) → [[confirm-dialog|confirm dialog]]; disabled with tooltip for protected names. The server refuses to delete a Colima profile while its disk layout is unknown (409), see [[disk-cleanup]].
+- Delete (admin) → [[confirm-dialog|confirm dialog]]; disabled with tooltip for protected names. Keeping the data disk and deleting everything are two separate ways; the server refuses the ones that are not certain (409), see [[disk-cleanup]].
 - Rename (admin, v1, stopped VMs only), clone (v1), back up (operator, v1), new VM from template (v1).
 - Open VM detail.
 
@@ -34,7 +34,7 @@ IPs). Hidden when no remote hosts are configured. Refreshed every 30 s.
 - **Remote host unreachable:** the host keeps its block with the ssh error; other hosts are unaffected.
 
 ## API
-`GET /api/vms`, `POST /api/vms/{source}/{name}/start|stop`, `DELETE /api/vms/{source}/{name}`, `POST .../rename` (v1), `WS /ws/stats`, `WS /ws/events`, `GET /api/remote-hosts` (v2), `GET /api/vms/{source}/{name}/disks` (delete dialog).
+`GET /api/vms`, `POST /api/vms/{source}/{name}/start|stop`, `DELETE /api/vms/{source}/{name}`, `POST .../rename` (v1), `WS /ws/stats`, `WS /ws/events`, `GET /api/remote-hosts` (v2), `GET /api/vms/{source}/{name}/removal` (delete dialog).
 
 ## Implementation
 `VmsPage` in `web/.../VmPages.kt`; sorting and filtering use `VmTable` from `shared/`. Row actions are the shared `VmActions` (start, stop, force stop, logs, rename, clone, back up, delete).

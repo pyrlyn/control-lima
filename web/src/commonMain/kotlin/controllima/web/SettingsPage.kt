@@ -34,6 +34,7 @@ import controllima.shared.CleanupSuggestion
 import controllima.shared.CreateTokenRequest
 import controllima.shared.CreateUserRequest
 import controllima.shared.CreatedToken
+import controllima.shared.DiskText
 import controllima.shared.Format
 import controllima.shared.Names
 import controllima.shared.RemoteHost
@@ -231,12 +232,15 @@ private fun CleanupRow(m: AppModel, c: CleanupSuggestion, onDone: () -> Unit) {
         ConfirmDialog(
             c.title,
             confirmName,
-            (p?.items ?: c.items).take(20) + listOfNotNull(p?.let { "Frees about ${Format.bytes(it.bytes, m.units)}" }),
+            (p?.items ?: c.items).take(20) + listOfNotNull(
+                p?.items?.size?.let { it - 20 }?.takeIf { it > 0 }?.let { "and $it more" },
+                p?.bytes?.takeIf { it > 0 }?.let { "Removes up to ${Format.bytes(it, m.units)}" },
+            ),
             confirmLabel = "Clean up",
             onDismiss = { confirming = false },
         ) { typed ->
-            val r = m.api.cleanup(CleanupRequest(c.id, typed), dryRun = false)
-            m.toast("Freed ${Format.bytes(r.bytes, m.units)}")
+            val r = m.api.cleanup(CleanupRequest(c.id, typed, plan = p?.plan), dryRun = false)
+            m.toast(DiskText.cleaned(r, m.units))
             onDone()
         }
     }
