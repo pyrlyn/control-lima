@@ -61,6 +61,7 @@ import controllima.shared.StatsBatch
 import controllima.shared.StatsSubscription
 import controllima.shared.Targets
 import controllima.shared.TestNotificationRequest
+import controllima.shared.ToolVersions
 import controllima.shared.Vm
 import controllima.shared.VmDetail
 import controllima.shared.VmRef
@@ -807,7 +808,10 @@ class AboutService(
 
     fun info(): controllima.shared.AboutInfo {
         val warnings = buildList {
-            if (limaVersion() == null) add("limactl was not found or did not answer; Lima VMs are not shown")
+            val lima = limaVersion()
+            if (lima == null) add("limactl was not found or did not answer; Lima VMs are not shown")
+            // Without Colima there is nothing to warn about: a machine with only Lima is a normal setup.
+            addAll(listOfNotNull(lima?.let(ToolVersions.LIMA::warning), colimaVersion()?.let(ToolVersions.COLIMA::warning)))
         }
         return controllima.shared.AboutInfo(config.version, paths.dataDir.path, paths.configFile.path, limaVersion(), colimaVersion(), warnings, latest?.second)
     }

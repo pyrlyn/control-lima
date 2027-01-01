@@ -33,6 +33,7 @@ Versions come from [mise.toml](../mise.toml), the Gradle wrapper and
 ./gradlew :cli:installDist                    # cli/build/install/control-lima/bin/control-lima
 ./gradlew :cli:run --args='--open'            # run from source and open the browser
 ./gradlew :desktop:run                        # run the desktop app
+./gradlew :server:integrationTest             # opt-in: read-only commands against the installed limactl and colima
 bash ci/cue/gen.sh                            # regenerate .github/workflows/*.yml
 ```
 
@@ -54,6 +55,10 @@ bash ci/cue/gen.sh                            # regenerate .github/workflows/*.y
   browser test task is disabled, as is the one in `:web`.
 - A module's tests test only that module; other modules are replaced by fakes of their interfaces.
   Cross-module tests live in `server` and `cli`.
+- `:server:integrationTest` is the one task that runs the installed `limactl` and `colima`, and only
+  `info`, `list --json`, `status --json` and `--version`. It has its own source set, no other task depends
+  on it, and a tool that is not on the `PATH` is skipped. Run it before widening a range in
+  [ToolVersions.kt](../shared/src/commonMain/kotlin/controllima/shared/ToolVersions.kt).
 - Provider tests read recorded fixtures from `src/test/resources`. They never run `limactl`, `colima`
   or Docker and never start a VM. `ScriptedRunner` (test fixtures of `:providers:process`) is the
   shared fake `CommandRunner`.

@@ -9,7 +9,7 @@ tags:
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| CLI output changes between Lima/Colima versions | broken lists | JSON only, `ignoreUnknownKeys`, fixtures per version, version check at start |
+| CLI output changes between Lima/Colima versions | broken lists | JSON only, `ignoreUnknownKeys`, fixtures, a warning in About outside the tested range (`ToolVersions`), opt-in `integrationTest` for a new release |
 | VM shows Running but is dead; `limactl shell` hangs | UI hangs | timeouts everywhere, background probes, `UNRESPONSIVE` state, host agent log check |
 | No guest stats API in Lima | no real load data | persistent SSH session reading `/proc`; host process stats as fallback |
 | SSH sessions leak or pile up | resource drain | one session per VM, reconnect with backoff, close when VM stops |
